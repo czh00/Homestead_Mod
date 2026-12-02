@@ -818,6 +818,27 @@ public final class SettingsPanel {
         final Panel p = new Panel(c, c.getString(R.string.set_remote),
                 c.getString(R.string.set_remote_help), Panel.SHEET);
 
+        // 0. Full-Key Intercept & Remap + Custom Keys List + Diagnostics
+        final Panel.Row captureRow = p.addRow(c.getString(R.string.set_remote_key_capture),
+                c.getString(R.string.set_remote_key_capture_val), null).opens();
+        captureRow.setHelp(c.getString(R.string.set_remote_key_capture_help));
+        captureRow.setValueColor(0xFF7BD88F);
+
+        final Panel.Row customListRow = p.addRow(c.getString(R.string.set_remote_custom_list),
+                "", null).opens();
+        customListRow.setHelp(c.getString(R.string.set_remote_custom_list_help));
+        customListRow.setValueColor(0xFF8FA3B8);
+
+        final Runnable refreshCustomSummary = new Runnable() {
+            public void run() {
+                int count = Prefs.customKeyCodes(c).size();
+                customListRow.setValue(count == 0
+                        ? c.getString(R.string.set_remote_custom_none)
+                        : c.getString(R.string.set_remote_custom_count, count));
+            }
+        };
+        refreshCustomSummary.run();
+
         // Live Key Monitor & Diagnostic Row
         final Panel.Row lastKeyRow = p.addRow(c.getString(R.string.set_remote_last_key),
                 RemoteActions.getLastKeyDescription(c), null).opens();
@@ -829,19 +850,47 @@ public final class SettingsPanel {
             }
         };
         RemoteActions.setKeyObserver(remoteObserver);
+
+        captureRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(buildKeyCapture(c, host, new Runnable() {
+                    public void run() {
+                        refreshCustomSummary.run();
+                        remoteObserver.run();
+                    }
+                }));
+            }
+        });
+        customListRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(buildCustomKeyList(c, host, new Runnable() {
+                    public void run() {
+                        refreshCustomSummary.run();
+                        remoteObserver.run();
+                    }
+                }));
+            }
+        });
         lastKeyRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                host.showPanel(buildKeyTest(c, host, remoteObserver));
+                host.showPanel(buildKeyTest(c, host, new Runnable() {
+                    public void run() {
+                        refreshCustomSummary.run();
+                        remoteObserver.run();
+                    }
+                }));
             }
         });
 
         p.root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             public void onViewAttachedToWindow(View v) {
                 RemoteActions.setKeyTesting(true);
+                RemoteActions.updateKeyFilter(c);
             }
             public void onViewDetachedFromWindow(View v) {
                 RemoteActions.setKeyTesting(false);
                 RemoteActions.setKeyObserver(null);
+                RemoteActions.updateKeyFilter(c);
             }
         });
 
@@ -1016,7 +1065,7 @@ public final class SettingsPanel {
         final Panel.Row runRow = p.addRow(c.getString(R.string.key_test_run_btn), "", new Runnable() {
             public void run() {
                 int code = RemoteActions.getLastKeyCode();
-                String keyId = RemoteActions.findKeyId(code);
+                String keyId = RemoteActions.resolveKeyId(c, code);
                 if (keyId != null) {
                     String act = Prefs.keyAction(c, keyId);
                     if (!act.isEmpty()) {
@@ -1051,7 +1100,7 @@ public final class SettingsPanel {
                     return;
                 }
                 keyNameRow.setValue(RemoteActions.getLastKeyName() + " (" + code + ")");
-                String keyId = RemoteActions.findKeyId(code);
+                String keyId = RemoteActions.resolveKeyId(c, code);
                 if (keyId != null) {
                     statusRow.setValue(c.getString(R.string.key_test_status_intercepted));
                     statusRow.setValueColor(0xFFA7D28F);
@@ -1063,12 +1112,13 @@ public final class SettingsPanel {
                     runRow.cell.setEnabled(!act.equals(c.getString(R.string.key_act_none)));
                     runRow.setValue(act);
                 } else {
+                    String capId = RemoteActions.captureKeyId(code);
                     statusRow.setValue(c.getString(R.string.key_test_status_generic));
-                    statusRow.setValueColor(0xFF8FA3B8);
-                    mappingRow.setValue(c.getString(R.string.key_test_unmapped));
-                    actionRow.setValue("-");
-                    configRow.cell.setEnabled(false);
-                    configRow.setValue("-");
+                    statusRow.setValueColor(0xFFA7D28F);
+                    mappingRow.setValue(RemoteActions.keyTitle(c, capId));
+                    actionRow.setValue(c.getString(R.string.key_act_none));
+                    configRow.cell.setEnabled(true);
+                    configRow.setValue(RemoteActions.keyTitle(c, capId));
                     runRow.cell.setEnabled(false);
                     runRow.setValue("-");
                 }
@@ -1078,7 +1128,9 @@ public final class SettingsPanel {
         configRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 int code = RemoteActions.getLastKeyCode();
-                final String keyId = RemoteActions.findKeyId(code);
+                if (code == 0) return;
+                String keyId = RemoteActions.resolveKeyId(c, code);
+                if (keyId == null) keyId = RemoteActions.captureKeyId(code);
                 if (keyId != null) {
                     host.showPanel(buildKeyConfigPanel(c, host, keyId, new Runnable() {
                         public void run() {
@@ -1103,6 +1155,226 @@ public final class SettingsPanel {
                     RemoteActions.setKeyObserver(onExit);
                     onExit.run();
                 }
+            }
+        });
+
+        return p.root;
+    }
+
+    private static void saveKeyAction(Context c, String keyId, boolean isLongPress, String action) {
+        if (isLongPress) {
+            Prefs.setKeyLongAction(c, keyId, action);
+        } else {
+            Prefs.setKeyAction(c, keyId, action);
+        }
+        if (keyId != null && keyId.startsWith("code_")) {
+            try {
+                int code = Integer.parseInt(keyId.substring(5));
+                boolean hasAny = !Prefs.keyAction(c, keyId).isEmpty()
+                        || !Prefs.keyLongAction(c, keyId).isEmpty();
+                if (hasAny) {
+                    Prefs.addCustomKeyCode(c, code, RemoteActions.cleanKeyName(code));
+                } else {
+                    Prefs.removeCustomKeyCode(c, code);
+                }
+            } catch (Throwable ignored) { }
+        }
+        RemoteActions.updateKeyFilter(c);
+    }
+
+    private static void clearKeyActions(Context c, String keyId) {
+        Prefs.setKeyAction(c, keyId, "");
+        Prefs.setKeyLongAction(c, keyId, "");
+        if (keyId != null && keyId.startsWith("code_")) {
+            try {
+                int code = Integer.parseInt(keyId.substring(5));
+                Prefs.removeCustomKeyCode(c, code);
+            } catch (Throwable ignored) { }
+        }
+        RemoteActions.updateKeyFilter(c);
+    }
+
+    /**
+     * Full-key intercept & remap screen:
+     * Immediately upon entering, excludes ONLY Back and Home, intercepts every other remote key,
+     * detects its keyCode/name, then unlocks navigation so the user can assign a custom replacement.
+     */
+    private static View buildKeyCapture(final Context c, final Host host, final Runnable onUpdated) {
+        final Panel p = new Panel(c, c.getString(R.string.key_capture_title),
+                c.getString(R.string.key_capture_sub), Panel.SHEET);
+
+        final Panel.Row statusRow = p.addRow(c.getString(R.string.key_test_status),
+                c.getString(R.string.key_capture_listening), null);
+        statusRow.setValueColor(0xFFFFB74D);
+
+        final Panel.Row keyRow = p.addRow(c.getString(R.string.key_test_detected_name),
+                c.getString(R.string.key_capture_wait_hint), null);
+        keyRow.setValueColor(0xFFE8EEF6);
+
+        final Panel.Row currentActRow = p.addRow(c.getString(R.string.key_test_action), "-", null);
+        currentActRow.setValueColor(0xFF8FA3B8);
+
+        final String[] capturedKeyId = { null };
+
+        final Panel.Row shortRow = p.addRow(c.getString(R.string.set_remote_key_short), "", null).opens();
+        shortRow.setHelp(c.getString(R.string.set_remote_key_short_help));
+        shortRow.setValueColor(0xFF8FA3B8);
+
+        final Panel.Row longRow = p.addRow(c.getString(R.string.set_remote_key_long), "", null).opens();
+        longRow.setHelp(c.getString(R.string.set_remote_key_long_help));
+        longRow.setValueColor(0xFF8FA3B8);
+
+        final Panel.Row clearRow = p.addRow(c.getString(R.string.set_remote_key_clear), "", null);
+        final Panel.Row reCaptureRow = p.addRow(c.getString(R.string.key_capture_reenter), "", null);
+        reCaptureRow.setHelp(c.getString(R.string.key_capture_reenter_help));
+
+        p.addNote(c.getString(R.string.key_capture_note));
+
+        final Panel.Row backRow = p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            public void run() {
+                host.closePanel();
+            }
+        });
+
+        final Runnable refreshCaptured = new Runnable() {
+            public void run() {
+                String kid = capturedKeyId[0];
+                if (kid == null) {
+                    currentActRow.setValue("-");
+                    shortRow.setValue(c.getString(R.string.key_test_press_to_config));
+                    longRow.setValue(c.getString(R.string.key_test_press_to_config));
+                    shortRow.cell.setEnabled(false);
+                    longRow.cell.setEnabled(false);
+                    clearRow.cell.setEnabled(false);
+                } else {
+                    String sAct = Prefs.keyAction(c, kid);
+                    String lAct = Prefs.keyLongAction(c, kid);
+                    currentActRow.setValue(RemoteActions.getKeyFullActionDescription(c, kid));
+                    shortRow.setValue(sAct.isEmpty() ? c.getString(R.string.key_act_none) : RemoteActions.actionLabel(c, sAct));
+                    longRow.setValue(lAct.isEmpty() ? c.getString(R.string.key_act_none) : RemoteActions.actionLabel(c, lAct));
+                    shortRow.cell.setEnabled(true);
+                    longRow.cell.setEnabled(true);
+                    clearRow.cell.setEnabled(!sAct.isEmpty() || !lAct.isEmpty());
+                }
+                if (onUpdated != null) onUpdated.run();
+            }
+        };
+
+        final Runnable[] startCaptureHolder = new Runnable[1];
+        final RemoteActions.KeyCaptureListener captureListener = new RemoteActions.KeyCaptureListener() {
+            @Override
+            public void onKeyDownDetected(int keyCode, String keyName) {
+                keyRow.setValue(keyName + " (" + keyCode + ")");
+                statusRow.setValue(c.getString(R.string.key_capture_holding));
+                statusRow.setValueColor(0xFFFFD54F);
+            }
+
+            @Override
+            public void onKeyCaptured(int keyCode, String keyName) {
+                String kid = RemoteActions.captureKeyId(keyCode);
+                capturedKeyId[0] = kid;
+                statusRow.setValue(c.getString(R.string.key_capture_captured));
+                statusRow.setValueColor(0xFFA7D28F);
+                keyRow.setValue(RemoteActions.keyTitle(c, kid));
+                refreshCaptured.run();
+                shortRow.cell.post(new Runnable() {
+                    public void run() {
+                        shortRow.cell.requestFocus();
+                    }
+                });
+            }
+        };
+
+        startCaptureHolder[0] = new Runnable() {
+            public void run() {
+                capturedKeyId[0] = null;
+                statusRow.setValue(c.getString(R.string.key_capture_listening));
+                statusRow.setValueColor(0xFFFFB74D);
+                keyRow.setValue(c.getString(R.string.key_capture_wait_hint));
+                refreshCaptured.run();
+                backRow.cell.requestFocus();
+                RemoteActions.setKeyCapturing(c, true, captureListener);
+            }
+        };
+
+        shortRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (capturedKeyId[0] == null) return;
+                host.showPanel(buildActionPicker(c, host, capturedKeyId[0], false, refreshCaptured));
+            }
+        });
+        longRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (capturedKeyId[0] == null) return;
+                host.showPanel(buildActionPicker(c, host, capturedKeyId[0], true, refreshCaptured));
+            }
+        });
+        clearRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (capturedKeyId[0] == null) return;
+                clearKeyActions(c, capturedKeyId[0]);
+                refreshCaptured.run();
+            }
+        });
+        reCaptureRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startCaptureHolder[0].run();
+            }
+        });
+
+        p.root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) {
+                if (capturedKeyId[0] == null) {
+                    startCaptureHolder[0].run();
+                }
+            }
+            public void onViewDetachedFromWindow(View v) {
+                RemoteActions.setKeyCapturing(c, false, null);
+                if (onUpdated != null) onUpdated.run();
+            }
+        });
+
+        return p.root;
+    }
+
+    private static View buildCustomKeyList(final Context c, final Host host, final Runnable onUpdated) {
+        final Panel p = new Panel(c, c.getString(R.string.set_remote_custom_list),
+                c.getString(R.string.set_remote_custom_list_help), Panel.SHEET);
+
+        p.addRow(c.getString(R.string.key_capture_add_new), "", new Runnable() {
+            public void run() {
+                host.closePanel();
+                host.showPanel(buildKeyCapture(c, host, onUpdated));
+            }
+        }).opens();
+
+        List<Integer> codes = Prefs.customKeyCodes(c);
+        if (codes.isEmpty()) {
+            p.addNote(c.getString(R.string.set_remote_custom_empty_note));
+        } else {
+            p.addHeader(c.getString(R.string.set_remote_custom_list));
+            for (int i = 0; i < codes.size(); i++) {
+                final int code = codes.get(i);
+                final String keyId = "code_" + code;
+                final Panel.Row r = p.addRow(RemoteActions.keyTitle(c, keyId),
+                        RemoteActions.getKeyFullActionDescription(c, keyId), null).opens();
+                r.setValueColor(0xFF8FA3B8);
+                r.cell.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        host.showPanel(buildKeyConfigPanel(c, host, keyId, new Runnable() {
+                            public void run() {
+                                r.setValue(RemoteActions.getKeyFullActionDescription(c, keyId));
+                                if (onUpdated != null) onUpdated.run();
+                            }
+                        }));
+                    }
+                });
+            }
+        }
+
+        p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            public void run() {
+                host.closePanel();
             }
         });
 
@@ -1160,9 +1432,7 @@ public final class SettingsPanel {
         // Row 3: Clear all actions for this key
         p.addRow(c.getString(R.string.set_remote_key_clear), "", new Runnable() {
             public void run() {
-                Prefs.setKeyAction(c, keyId, "");
-                Prefs.setKeyLongAction(c, keyId, "");
-                RemoteActions.updateKeyFilter(c);
+                clearKeyActions(c, keyId);
                 refreshRows.run();
                 if (onDone != null) onDone.run();
             }
@@ -1232,12 +1502,7 @@ public final class SettingsPanel {
             final Panel.Row r = p.addRow(RemoteActions.actionLabel(c, act), "", null);
             r.cell.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (isLongPress) {
-                        Prefs.setKeyLongAction(c, keyId, act);
-                    } else {
-                        Prefs.setKeyAction(c, keyId, act);
-                    }
-                    RemoteActions.updateKeyFilter(c);
+                    saveKeyAction(c, keyId, isLongPress, act);
                     if (onDone != null) onDone.run();
                     host.closePanel();
                 }
@@ -1259,12 +1524,7 @@ public final class SettingsPanel {
             final Panel.Row r = p.addRow(RemoteActions.actionLabel(c, act), "", null);
             r.cell.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (isLongPress) {
-                        Prefs.setKeyLongAction(c, keyId, act);
-                    } else {
-                        Prefs.setKeyAction(c, keyId, act);
-                    }
-                    RemoteActions.updateKeyFilter(c);
+                    saveKeyAction(c, keyId, isLongPress, act);
                     if (onDone != null) onDone.run();
                     host.closePanel();
                 }
@@ -1294,12 +1554,7 @@ public final class SettingsPanel {
             final Panel.Row r = p.addRow(RemoteActions.actionLabel(c, act), "", null);
             r.cell.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (isLongPress) {
-                        Prefs.setKeyLongAction(c, keyId, act);
-                    } else {
-                        Prefs.setKeyAction(c, keyId, act);
-                    }
-                    RemoteActions.updateKeyFilter(c);
+                    saveKeyAction(c, keyId, isLongPress, act);
                     if (onDone != null) onDone.run();
                     host.closePanel();
                 }
@@ -1321,12 +1576,7 @@ public final class SettingsPanel {
                     final Panel.Row r = p.addRow(it.label, "", null);
                     r.cell.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
-                            if (isLongPress) {
-                                Prefs.setKeyLongAction(c, keyId, act);
-                            } else {
-                                Prefs.setKeyAction(c, keyId, act);
-                            }
-                            RemoteActions.updateKeyFilter(c);
+                            saveKeyAction(c, keyId, isLongPress, act);
                             if (onDone != null) onDone.run();
                             host.closePanel();
                         }

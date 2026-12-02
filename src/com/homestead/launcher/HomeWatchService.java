@@ -302,10 +302,17 @@ public class HomeWatchService extends Service {
                     // Focusable, so D-pad input does not reach Amazon's launcher.
                     0,
                     PixelFormat.OPAQUE);
+            int bright = Prefs.screenBrightness(this);
+            if (!Prefs.isBrightnessModeOverlay(this) && bright > 0 && bright < 100) {
+                lp.screenBrightness = Math.max(0.01f, bright / 100f);
+            }
             frozen = false;
             wm.addView(frame, lp);
             attached = frame;
             epoch++;
+            if (bright < 100) {
+                RemoteActions.ensureDimmerOnTop(this);
+            }
             home.closePanels();
             // Settings changed in the activity's grid would otherwise show here only later.
             home.syncOrder();
@@ -444,6 +451,9 @@ public class HomeWatchService extends Service {
             Log.w(TAG, "removeView failed: " + t);
         }
         attached = null;
+        if (Prefs.screenBrightness(this) < 100) {
+            RemoteActions.ensureDimmerOnTop(this);
+        }
     }
 
     /** Push the overlay's live selection and open page into the activity before it lifts. */
@@ -500,6 +510,11 @@ public class HomeWatchService extends Service {
     static boolean isOverlayUp() {
         HomeWatchService s = instance;
         return s != null && s.attached != null;
+    }
+
+    static boolean isPickInFlight() {
+        HomeWatchService s = instance;
+        return s != null && s.attached != null && pickedEpoch == epoch;
     }
 
     static String overlaySelectedKey() {

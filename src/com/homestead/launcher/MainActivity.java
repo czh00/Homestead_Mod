@@ -105,6 +105,18 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
         } else if (home != null) {
             home.closePanels();
         }
+        // If MainActivity was already resumed behind the Home overlay, onResume() may not
+        // re-run after onNewIntent(); make sure any pending overlay still lifts cleanly and
+        // brightness/dimmer state stays applied on top.
+        if (!HomeRedirectService.isPickInFlight() && !HomeWatchService.isPickInFlight()) {
+            if (HomeRedirectService.isOverlayUp()) HomeRedirectService.hideOverlay(1000L);
+            if (HomeWatchService.isOverlayUp()) HomeWatchService.hideOverlay(1000L);
+        }
+        if (Prefs.screenBrightness(this) < 100) {
+            RemoteActions.applyBrightness(this, true);
+        } else {
+            RemoteActions.removeGlobalDimmer();
+        }
     }
 
     public void openPanelDirect(final String panelType) {
@@ -206,7 +218,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
         }
         if (home != null) home.updateClock();
         if (Prefs.screenBrightness(this) < 100) {
-            RemoteActions.applyBrightness(this);
+            RemoteActions.applyBrightness(this, true);
         } else {
             RemoteActions.removeGlobalDimmer();
         }
@@ -222,6 +234,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
     @Override
     protected void onPause() {
         super.onPause();
+        RemoteActions.setKeyCapturing(this, false, null);
         // Something else is coming to the front; cancel the overlay hide we scheduled.
         HomeRedirectService.cancelPendingHide();
         HomeWatchService.cancelPendingHide();

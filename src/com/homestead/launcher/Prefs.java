@@ -76,6 +76,7 @@ public final class Prefs {
     private static final String K_REMOTE_RED_SLEEP = "remote_red_sleep";
     private static final String K_SCREEN_BRIGHTNESS = "screen_brightness";
     private static final String K_BRIGHTNESS_MODE = "brightness_mode";
+    private static final String K_CUSTOM_KEY_CODES = "custom_key_codes";
     public static final String BRIGHTNESS_MODE_SYSTEM = "system";
     public static final String BRIGHTNESS_MODE_OVERLAY = "overlay";
 
@@ -338,6 +339,63 @@ public final class Prefs {
     }
     public static void setKeyLongAction(Context c, String keyId, String action) {
         sp(c).edit().putString("remote_long_action_" + keyId, action == null ? "" : action).apply();
+    }
+
+    public static List<Integer> customKeyCodes(Context c) {
+        String raw = sp(c).getString(K_CUSTOM_KEY_CODES, "");
+        List<Integer> out = new ArrayList<Integer>();
+        if (raw == null || raw.isEmpty()) return out;
+        for (String part : raw.split(",")) {
+            try {
+                String t = part.trim();
+                if (!t.isEmpty()) {
+                    int code = Integer.parseInt(t);
+                    if (!out.contains(code)) out.add(code);
+                }
+            } catch (Throwable ignored) { }
+        }
+        return out;
+    }
+
+    public static boolean hasCustomKeyCode(Context c, int code) {
+        return customKeyCodes(c).contains(code);
+    }
+
+    public static void addCustomKeyCode(Context c, int code, String name) {
+        List<Integer> list = customKeyCodes(c);
+        SharedPreferences.Editor e = sp(c).edit();
+        if (!list.contains(code)) {
+            list.add(code);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < list.size(); i++) {
+                if (i > 0) sb.append(",");
+                sb.append(list.get(i));
+            }
+            e.putString(K_CUSTOM_KEY_CODES, sb.toString());
+        }
+        if (name != null && !name.isEmpty()) {
+            e.putString("custom_key_name_" + code, name);
+        }
+        e.apply();
+    }
+
+    public static void removeCustomKeyCode(Context c, int code) {
+        List<Integer> list = customKeyCodes(c);
+        SharedPreferences.Editor e = sp(c).edit();
+        if (list.remove(Integer.valueOf(code))) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < list.size(); i++) {
+                if (i > 0) sb.append(",");
+                sb.append(list.get(i));
+            }
+            e.putString(K_CUSTOM_KEY_CODES, sb.toString());
+        }
+        e.remove("custom_key_name_" + code);
+        e.apply();
+    }
+
+    public static String customKeyName(Context c, int code) {
+        return sp(c).getString("custom_key_name_" + code, "");
     }
 
     public static boolean redKeySleep(Context c) {

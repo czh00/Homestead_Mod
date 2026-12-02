@@ -268,6 +268,11 @@ public class HomeRedirectService extends AccessibilityService {
         return s != null && s.attached != null;
     }
 
+    public static boolean isPickInFlight() {
+        HomeRedirectService s = instance;
+        return s != null && s.attached != null && pickedEpoch == epoch;
+    }
+
     // ---------------------------------------------------------------- Home key watch
 
     private final Messenger fromWatcher = new Messenger(new Handler(Looper.getMainLooper()) {
@@ -326,6 +331,7 @@ public class HomeRedirectService extends AccessibilityService {
         suspendUntil = 0L;
         lastShow = now;
         Log.i(TAG, "Home pressed");
+        RemoteActions.setKeyCapturing(this, false, null);
         // A press while the overlay is still up goes back to the grid; attach() leaves an
         // attached overlay as it is.
         if (attached != null && home != null) {
@@ -540,6 +546,7 @@ public class HomeRedirectService extends AccessibilityService {
         cancelHide();
         detach();
         InfoHud.hide();
+        RemoteActions.removeGlobalDimmer();
         try { unregisterReceiver(pkgs); } catch (Throwable t) { }
         try { if (tvInputs != null) tvInputs.unregisterCallback(inputWatch); } catch (Throwable t) { }
         handler.removeCallbacks(pkgReload);
@@ -598,6 +605,9 @@ public class HomeRedirectService extends AccessibilityService {
             }
             attached = home.root;
             epoch++;
+            if (Prefs.screenBrightness(this) < 100) {
+                RemoteActions.ensureDimmerOnTop(this);
+            }
             home.closePanels();
             // Settings changed in the activity's grid (columns, sections, hidden tiles...)
             // would otherwise show here only after a restart.
@@ -666,6 +676,10 @@ public class HomeRedirectService extends AccessibilityService {
                         // Focusable, so D-pad input does not reach Amazon's launcher.
                         0,
                         PixelFormat.OPAQUE);
+                int bright = Prefs.screenBrightness(this);
+                if (!Prefs.isBrightnessModeOverlay(this) && bright > 0 && bright < 100) {
+                    lp.screenBrightness = Math.max(0.01f, bright / 100f);
+                }
                 wm.addView(v, lp);
                 if (overlayType != types[i]) {
                     Log.i(TAG, "overlay window type " + typeName(types[i]));
@@ -778,6 +792,9 @@ public class HomeRedirectService extends AccessibilityService {
             Log.w(TAG, "removeView failed: " + t);
         }
         attached = null;
+        if (Prefs.screenBrightness(this) < 100) {
+            RemoteActions.ensureDimmerOnTop(this);
+        }
     }
 
     // ---------------------------------------------------------------- events
@@ -799,6 +816,7 @@ public class HomeRedirectService extends AccessibilityService {
             if (c == null || !c.toString().endsWith("Activity")) return;
         }
         lastForeground = p.toString();
+        RemoteActions.ensureDimmerAttached(this);
 
         if (isSettingsWindow(p, e.getClassName())) {
             enterSettings("Amazon settings in front");

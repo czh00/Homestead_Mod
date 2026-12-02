@@ -79,6 +79,28 @@ public final class RemoteActions {
     private RemoteActions() { }
 
     private static volatile boolean keyTesting = false;
+    private static volatile boolean keyCapturing = false;
+    private static KeyCaptureListener captureListener;
+    private static int pendingCaptureCode = 0;
+    private static int ignoreNextUpCode = 0;
+    private static long ignoreNextUpUntil = 0L;
+
+    public interface KeyCaptureListener {
+        void onKeyDownDetected(int keyCode, String keyName);
+        void onKeyCaptured(int keyCode, String keyName);
+    }
+
+    private static final Runnable CAPTURE_FALLBACK = new Runnable() {
+        @Override
+        public void run() {
+            if (keyCapturing && pendingCaptureCode != 0 && activeContext != null) {
+                int code = pendingCaptureCode;
+                ignoreNextUpCode = code;
+                ignoreNextUpUntil = SystemClock.uptimeMillis() + 500L;
+                finishKeyCapture(activeContext, code);
+            }
+        }
+    };
 
     public static void setKeyTesting(boolean testing) {
         keyTesting = testing;
@@ -86,6 +108,50 @@ public final class RemoteActions {
 
     public static boolean isKeyTesting() {
         return keyTesting;
+    }
+
+    public static void setKeyCapturing(Context c, boolean capturing, KeyCaptureListener listener) {
+        MAIN.removeCallbacks(CAPTURE_FALLBACK);
+        keyCapturing = capturing;
+        captureListener = capturing ? listener : null;
+        pendingCaptureCode = 0;
+        if (!capturing) {
+            ignoreNextUpCode = 0;
+            ignoreNextUpUntil = 0L;
+        }
+        if (c != null) {
+            updateKeyFilter(c.getApplicationContext());
+        }
+    }
+
+    public static boolean isKeyCapturing() {
+        return keyCapturing;
+    }
+
+    public static String cleanKeyName(int keyCode) {
+        String name = KeyEvent.keyCodeToString(keyCode);
+        if (name.startsWith("KEYCODE_")) {
+            name = name.substring(8);
+        }
+        return name;
+    }
+
+    private static void finishKeyCapture(final Context c, final int code) {
+        MAIN.removeCallbacks(CAPTURE_FALLBACK);
+        final KeyCaptureListener listener = captureListener;
+        keyCapturing = false;
+        captureListener = null;
+        pendingCaptureCode = 0;
+        updateKeyFilter(c.getApplicationContext());
+        final String name = cleanKeyName(code);
+        if (listener != null) {
+            MAIN.post(new Runnable() {
+                @Override
+                public void run() {
+                    listener.onKeyCaptured(code, name);
+                }
+            });
+        }
     }
 
     public static int getLastKeyCode() {
@@ -131,9 +197,41 @@ public final class RemoteActions {
         return null;
     }
 
+    /**
+     * Resolves a keyCode to a persistent keyId. Explicit custom code_N mappings take precedence,
+     * falling back to canonical/alias slots from findKeyId().
+     */
+    public static String resolveKeyId(Context c, int keyCode) {
+        if (c != null && Prefs.hasCustomKeyCode(c, keyCode)) {
+            return "code_" + keyCode;
+        }
+        return findKeyId(keyCode);
+    }
+
+    /**
+     * Chooses the keyId used when configuring a newly captured keyCode.
+     * Primary dedicated remote keys keep their named slots; everything else (including
+     * overloaded alias keys such as GUIDE, CAPTIONS, F1, MENU, MEDIA, VOL, DPAD, etc.)
+     * gets an independent code_N slot.
+     */
+    public static String captureKeyId(int keyCode) {
+        if (isVidInfoKey(keyCode)) return "vid_info";
+        if (isChannelUp(keyCode)) return "ch_up";
+        if (isChannelDown(keyCode)) return "ch_down";
+        if (keyCode == KeyEvent.KEYCODE_PROG_RED) return "red";
+        if (keyCode == KeyEvent.KEYCODE_PROG_GREEN) return "green";
+        if (keyCode == KeyEvent.KEYCODE_PROG_YELLOW) return "yellow";
+        if (keyCode == KeyEvent.KEYCODE_PROG_BLUE) return "blue";
+        int appIdx = getAppKeyIndex(keyCode);
+        if (appIdx >= 1 && appIdx <= 4) return "app_" + appIdx;
+        int num = getNumberFromKey(keyCode);
+        if (num >= 0 && num <= 9) return "num_" + num;
+        return "code_" + keyCode;
+    }
+
     public static String getKeyMappingDescription(Context c) {
         if (lastKeyCode == 0) return "-";
-        String keyId = findKeyId(lastKeyCode);
+        String keyId = resolveKeyId(c, lastKeyCode);
         if (keyId != null) {
             return keyTitle(c, keyId);
         }
@@ -156,7 +254,7 @@ public final class RemoteActions {
 
     public static String getKeyActionDescription(Context c) {
         if (lastKeyCode == 0) return "-";
-        String keyId = findKeyId(lastKeyCode);
+        String keyId = resolveKeyId(c, lastKeyCode);
         if (keyId != null) {
             return getKeyFullActionDescription(c, keyId);
         }
@@ -167,7 +265,7 @@ public final class RemoteActions {
         if (lastKeyCode == 0) {
             return c.getString(R.string.set_remote_none);
         }
-        String keyId = findKeyId(lastKeyCode);
+        String keyId = resolveKeyId(c, lastKeyCode);
         if (keyId != null) {
             String title = keyTitle(c, keyId);
             String actDesc = getKeyFullActionDescription(c, keyId);
@@ -178,10 +276,7 @@ public final class RemoteActions {
 
     private static void recordKey(final Context c, final KeyEvent event) {
         lastKeyCode = event.getKeyCode();
-        lastKeyName = KeyEvent.keyCodeToString(lastKeyCode);
-        if (lastKeyName.startsWith("KEYCODE_")) {
-            lastKeyName = lastKeyName.substring(8);
-        }
+        lastKeyName = cleanKeyName(lastKeyCode);
         if (keyObserver != null) {
             MAIN.post(keyObserver);
         }
@@ -201,6 +296,17 @@ public final class RemoteActions {
         if ("blue".equals(keyId)) return c.getString(R.string.key_color_blue);
         if (keyId != null && keyId.startsWith("num_")) {
             return c.getString(R.string.key_num_title, keyId.substring(4));
+        }
+        if (keyId != null && keyId.startsWith("code_")) {
+            try {
+                int code = Integer.parseInt(keyId.substring(5));
+                String saved = c != null ? Prefs.customKeyName(c, code) : "";
+                String name = (saved != null && !saved.isEmpty()) ? saved : cleanKeyName(code);
+                if (name.equals(String.valueOf(code))) {
+                    return "KEY " + code;
+                }
+                return name + " (" + code + ")";
+            } catch (Throwable ignored) { }
         }
         return keyId;
     }
@@ -349,7 +455,7 @@ public final class RemoteActions {
     };
 
     public static boolean isHandledKey(Context c, int keyCode) {
-        String keyId = findKeyId(keyCode);
+        String keyId = resolveKeyId(c, keyCode);
         if (keyId == null) return false;
         return !Prefs.keyAction(c, keyId).isEmpty() || !Prefs.keyLongAction(c, keyId).isEmpty();
     }
@@ -357,6 +463,51 @@ public final class RemoteActions {
     public static boolean handleKeyEvent(final Context c, KeyEvent event) {
         activeContext = c.getApplicationContext();
         int code = event.getKeyCode();
+
+        // Full-key intercept capture mode: exclude ONLY Back and Home; intercept all other keys.
+        if (keyCapturing) {
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME) {
+                return false;
+            }
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) {
+                    recordKey(c, event);
+                    pendingCaptureCode = code;
+                    final KeyCaptureListener listener = captureListener;
+                    final int capturedCode = code;
+                    final String capturedName = cleanKeyName(code);
+                    if (listener != null) {
+                        MAIN.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                listener.onKeyDownDetected(capturedCode, capturedName);
+                            }
+                        });
+                    }
+                    MAIN.removeCallbacks(CAPTURE_FALLBACK);
+                    MAIN.postDelayed(CAPTURE_FALLBACK, 700L);
+                }
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (code == pendingCaptureCode) {
+                    finishKeyCapture(c, code);
+                }
+                return true;
+            }
+            return true;
+        }
+
+        // Consume a late ACTION_UP right after fallback completion so it does not click the UI
+        if (ignoreNextUpCode != 0 && code == ignoreNextUpCode
+                && SystemClock.uptimeMillis() <= ignoreNextUpUntil) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                ignoreNextUpCode = 0;
+                return true;
+            }
+        } else if (ignoreNextUpCode != 0 && SystemClock.uptimeMillis() > ignoreNextUpUntil) {
+            ignoreNextUpCode = 0;
+        }
 
         // In test mode, allow UI navigation keys (D-pad & Back) to pass through to the UI
         if (keyTesting && isNavKey(code)) {
@@ -372,7 +523,7 @@ public final class RemoteActions {
             return true;
         }
 
-        final String keyId = findKeyId(code);
+        final String keyId = resolveKeyId(c, code);
         if (keyId == null) {
             return false;
         }
@@ -672,6 +823,9 @@ public final class RemoteActions {
     }
 
     public static boolean hasAnyCustomKey(Context c) {
+        if (keyCapturing || keyTesting) {
+            return true;
+        }
         String[] keys = {
                 "vid_info", "ch_up", "ch_down", "red", "green", "yellow", "blue",
                 "app_1", "app_2", "app_3", "app_4",
@@ -682,11 +836,18 @@ public final class RemoteActions {
                 return true;
             }
         }
+        List<Integer> customCodes = Prefs.customKeyCodes(c);
+        for (int i = 0; i < customCodes.size(); i++) {
+            String keyId = "code_" + customCodes.get(i);
+            if (!Prefs.keyAction(c, keyId).isEmpty() || !Prefs.keyLongAction(c, keyId).isEmpty()) {
+                return true;
+            }
+        }
         return false;
     }
 
     public static void updateKeyFilter(final Context c) {
-        MAIN.post(new Runnable() {
+        Runnable task = new Runnable() {
             @Override
             public void run() {
                 HomeRedirectService s = HomeRedirectService.getInstance();
@@ -712,7 +873,12 @@ public final class RemoteActions {
                     Log.w(TAG, "updateKeyFilter failed: " + t);
                 }
             }
-        });
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
     }
 
     public static void setMaskOff(Context c) {
@@ -736,62 +902,117 @@ public final class RemoteActions {
     }
 
     public static void applyBrightness(final Context c) {
-        MAIN.post(new Runnable() {
+        applyBrightness(c, false);
+    }
+
+    public static void applyBrightness(final Context c, final boolean ensureDimmerTop) {
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                applyBrightnessNow(c, ensureDimmerTop);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
+    private static void applyBrightnessNow(Context c, boolean ensureDimmerTop) {
+        int level = Prefs.screenBrightness(c);
+        int sysVal = Math.round(level * 255f / 100f);
+
+        // 1. Try system-wide SCREEN_BRIGHTNESS setting
+        try {
+            Settings.System.putInt(c.getContentResolver(),
+                    Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
+            Settings.System.putInt(c.getContentResolver(),
+                    Settings.System.SCREEN_BRIGHTNESS, sysVal);
+        } catch (Throwable ignored) { }
+
+        // 2. Try ADB if available
+        if (AdbBridge.isReady(c)) {
+            AdbBridge.run(new String[] {
+                    "pm grant " + c.getPackageName() + " android.permission.WRITE_SETTINGS",
+                    "settings put system screen_brightness_mode 0",
+                    "settings put system screen_brightness " + sysVal,
+                    "settings put global picture_backlight " + level
+            }, null);
+        }
+
+        // 3. Update window brightness for active launcher activity
+        MainActivity act = HomeRedirectService.getLiveActivity();
+        if (act != null && !act.isFinishing()) {
+            try {
+                WindowManager.LayoutParams lp = act.getWindow().getAttributes();
+                if (Prefs.isBrightnessModeOverlay(c)) {
+                    // In overlay mode, window backlight should NOT be dimmed,
+                    // otherwise window dimming + overlay mask double-dims the screen!
+                    if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                        act.getWindow().setAttributes(lp);
+                    }
+                } else {
+                    lp.screenBrightness = (level >= 100)
+                            ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            : (Math.max(0.01f, level / 100f));
+                    act.getWindow().setAttributes(lp);
+                }
+            } catch (Throwable ignored) { }
+        }
+
+        // 4. Update or clear dimmer overlay based on brightness mode
+        // At 100% (max brightness), the mask is completely removed to protect screenshots and HDR/Dolby Vision playback!
+        if (level >= 100) {
+            removeGlobalDimmer();
+        } else if (level <= 0 || Prefs.isBrightnessModeOverlay(c)) {
+            updateGlobalDimmer(c, level, ensureDimmerTop);
+        } else {
+            removeGlobalDimmer();
+        }
+    }
+
+    /** Ensures the dimmer overlay stays above any newly attached Home/Watch overlay. */
+    public static void ensureDimmerOnTop(final Context c) {
+        if (c == null) return;
+        Runnable task = new Runnable() {
             @Override
             public void run() {
                 int level = Prefs.screenBrightness(c);
-                int sysVal = Math.round(level * 255f / 100f);
-
-                // 1. Try system-wide SCREEN_BRIGHTNESS setting
-                try {
-                    Settings.System.putInt(c.getContentResolver(),
-                            Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-                    Settings.System.putInt(c.getContentResolver(),
-                            Settings.System.SCREEN_BRIGHTNESS, sysVal);
-                } catch (Throwable ignored) { }
-
-                // 2. Try ADB if available
-                if (AdbBridge.isReady(c)) {
-                    AdbBridge.run(new String[] {
-                            "pm grant " + c.getPackageName() + " android.permission.WRITE_SETTINGS",
-                            "settings put system screen_brightness_mode 0",
-                            "settings put system screen_brightness " + sysVal,
-                            "settings put global picture_backlight " + level
-                    }, null);
-                }
-
-                // 3. Update window brightness for active launcher activity
-                MainActivity act = HomeRedirectService.getLiveActivity();
-                if (act != null && !act.isFinishing()) {
-                    try {
-                        WindowManager.LayoutParams lp = act.getWindow().getAttributes();
-                        if (Prefs.isBrightnessModeOverlay(c)) {
-                            // In overlay mode, window backlight should NOT be dimmed,
-                            // otherwise window dimming + overlay mask double-dims the screen!
-                            if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
-                                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-                                act.getWindow().setAttributes(lp);
-                            }
-                        } else {
-                            lp.screenBrightness = (level >= 100)
-                                    ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                                    : (Math.max(0.01f, level / 100f));
-                            act.getWindow().setAttributes(lp);
-                        }
-                    } catch (Throwable ignored) { }
-                }
-
-                // 4. Update or clear dimmer overlay based on brightness mode
-                // At 100% (max brightness), the mask is completely removed to protect screenshots and HDR/Dolby Vision playback!
                 if (level >= 100) {
                     removeGlobalDimmer();
                 } else if (level <= 0 || Prefs.isBrightnessModeOverlay(c)) {
-                    updateGlobalDimmer(c, level);
+                    updateGlobalDimmer(c, level, true);
                 } else {
                     removeGlobalDimmer();
                 }
             }
-        });
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
+    /** Lightweight check: restores dimmer only if missing or detached from WindowManager. */
+    public static void ensureDimmerAttached(Context c) {
+        if (c == null) return;
+        int level = Prefs.screenBrightness(c);
+        if (level < 100 && (level <= 0 || Prefs.isBrightnessModeOverlay(c))) {
+            if (!isViewAttached(dimmerView)) {
+                updateGlobalDimmer(c, level, true);
+            }
+        }
+    }
+
+    private static boolean isViewAttached(View v) {
+        if (v == null || v.getParent() == null) return false;
+        if (Build.VERSION.SDK_INT >= 19) {
+            return v.isAttachedToWindow();
+        }
+        return true;
     }
 
     public static void removeGlobalDimmer() {
@@ -803,8 +1024,10 @@ public final class RemoteActions {
                     WindowManager wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE);
                     if (wm != null) {
                         try {
-                            wm.removeView(dimmerView);
-                        } catch (Throwable ignored) { }
+                            wm.removeViewImmediate(dimmerView);
+                        } catch (Throwable t) {
+                            try { wm.removeView(dimmerView); } catch (Throwable ignored) { }
+                        }
                     }
                 }
                 ViewParent parent = dimmerView.getParent();
@@ -970,7 +1193,7 @@ public final class RemoteActions {
         }
     }
 
-    private static void updateGlobalDimmer(Context c, int level) {
+    private static void updateGlobalDimmer(Context c, int level, boolean ensureTop) {
         HomeRedirectService s = HomeRedirectService.getInstance();
         if (s == null) {
             // Service not yet connected: fall back to active activity window if present
@@ -978,7 +1201,7 @@ public final class RemoteActions {
             if (act != null && !act.isFinishing()) {
                 try {
                     WindowManager.LayoutParams lp = act.getWindow().getAttributes();
-                    lp.screenBrightness = level / 100f;
+                    lp.screenBrightness = Math.max(0.01f, level / 100f);
                     act.getWindow().setAttributes(lp);
                 } catch (Throwable ignored) { }
             }
@@ -989,12 +1212,7 @@ public final class RemoteActions {
         if (wm == null) return;
 
         if (level >= 100) {
-            if (dimmerView != null) {
-                try {
-                    wm.removeView(dimmerView);
-                } catch (Throwable ignored) { }
-                dimmerView = null;
-            }
+            removeGlobalDimmer();
             return;
         }
 
@@ -1002,22 +1220,61 @@ public final class RemoteActions {
         int maskPercent = Math.max(0, Math.min(100, 100 - level));
         int alpha = Math.round(maskPercent * 255f / 100f);
 
+        boolean attached = isViewAttached(dimmerView);
+        if (dimmerView != null && !attached) {
+            // Clean up any stale detached reference so it gets recreated cleanly
+            dimmerView = null;
+        }
+
+        if (dimmerView != null && ensureTop) {
+            // Re-stack dimmer above any newly added overlay window (e.g. HomeRedirectService.home.root)
+            try {
+                wm.removeViewImmediate(dimmerView);
+            } catch (Throwable t) {
+                try { wm.removeView(dimmerView); } catch (Throwable ignored) { }
+            }
+            dimmerView = null;
+        }
+
         if (dimmerView == null) {
             dimmerView = new View(s);
             dimmerView.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.TRANSLUCENT);
-            try {
-                wm.addView(dimmerView, lp);
-            } catch (Throwable t) {
-                Log.w(TAG, "add global dimmer failed: " + t);
+            int[] types = (Build.VERSION.SDK_INT >= 26)
+                    ? new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY }
+                    : new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                                 WindowManager.LayoutParams.TYPE_SYSTEM_ALERT };
+            boolean added = false;
+            for (int i = 0; i < types.length; i++) {
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        types[i],
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        PixelFormat.TRANSLUCENT);
+                try {
+                    wm.addView(dimmerView, lp);
+                    added = true;
+                    break;
+                } catch (Throwable t) {
+                    Log.w(TAG, "add global dimmer type " + types[i] + " failed: " + t);
+                    try { wm.removeViewImmediate(dimmerView); } catch (Throwable ignored) { }
+                }
+            }
+            if (!added) {
+                dimmerView = null;
+                return;
+            }
+            // Keep HUD visible above dimmer if currently on screen
+            if (isViewAttached(hudView)) {
+                try {
+                    WindowManager.LayoutParams hudLp = (WindowManager.LayoutParams) hudView.getLayoutParams();
+                    wm.removeViewImmediate(hudView);
+                    wm.addView(hudView, hudLp);
+                } catch (Throwable ignored) { }
             }
         } else {
             dimmerView.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
@@ -1044,7 +1301,7 @@ public final class RemoteActions {
                             } else if (level <= 0) {
                                 msg = c.getString(R.string.hud_mask_100);
                             } else {
-                                msg = c.getString(R.string.hud_brightness, level);
+                                msg = c.getString(R.string.hud_brightness, level, 100 - level);
                             }
                             Toast.makeText(c.getApplicationContext(), msg, Toast.LENGTH_SHORT).show();
                         } catch (Throwable ignored) { }
