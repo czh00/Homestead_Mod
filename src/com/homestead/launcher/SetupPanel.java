@@ -301,6 +301,7 @@ public final class SetupPanel {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         // Leaving for the VPN consent screen must not bounce the user back to the launcher.
         HomeRedirectService.suspend(120000L);
+        OverlayPanelHost.dismiss();
         HomeRedirectService.hideOverlay();
         try { c.startActivity(i); } catch (Throwable ignored) { }
     }
@@ -413,6 +414,7 @@ public final class SetupPanel {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             // Leaving for a settings screen must not bounce the user straight back here.
             HomeRedirectService.suspend(120000L);
+            OverlayPanelHost.dismiss();
             HomeRedirectService.hideOverlay();
             c.startActivity(i);
             return true;

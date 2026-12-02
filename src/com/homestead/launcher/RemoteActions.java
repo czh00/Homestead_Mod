@@ -1027,18 +1027,67 @@ public final class RemoteActions {
         });
     }
 
-    public static void openHomesteadPanel(Context c, String panelType) {
-        try {
-            Intent it = new Intent(c, MainActivity.class);
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            it.putExtra("show_panel", panelType);
-            c.startActivity(it);
-        } catch (Throwable t) {
-            Log.w(TAG, "Failed to start MainActivity for panel " + panelType, t);
+    public static void openHomesteadPanel(final Context c, final String panelType) {
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                // 1. If Home overlay is currently showing, display panel directly inside it.
+                HomeRedirectService hrs = HomeRedirectService.getInstance();
+                if (HomeRedirectService.isOverlayUp() && hrs != null && hrs.getHome() != null) {
+                    showOnGrid(hrs, hrs.getHome(), panelType);
+                    return;
+                }
+                HomeWatchService hws = HomeWatchService.getInstance();
+                if (HomeWatchService.isOverlayUp() && hws != null && hws.getHome() != null) {
+                    showOnGrid(hws, hws.getHome(), panelType);
+                    return;
+                }
+
+                // 2. If user is currently on Homestead's MainActivity Home screen, open panel there.
+                MainActivity act = HomeRedirectService.getLiveActivity();
+                if (act != null && !act.isFinishing() && act.hasWindowFocus()) {
+                    OverlayPanelHost.dismiss();
+                    act.openPanelDirect(panelType);
+                    return;
+                }
+
+                // 3. User is inside another app or HDMI: float the panel in-place on top of it
+                //    without leaving the current app or going back to Home.
+                if (OverlayPanelHost.open(c, panelType)) {
+                    return;
+                }
+
+                // 4. Last-resort fallback (Accessibility / overlay permission not active)
+                try {
+                    Intent it = new Intent(c, MainActivity.class);
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    it.putExtra("show_panel", panelType);
+                    c.startActivity(it);
+                } catch (Throwable t) {
+                    Log.w(TAG, "Failed to start MainActivity for panel " + panelType, t);
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
         }
-        MainActivity act = HomeRedirectService.getLiveActivity();
-        if (act != null && !act.isFinishing()) {
-            act.openPanelDirect(panelType);
+    }
+
+    private static void showOnGrid(Context c, HomeGrid grid, String panelType) {
+        grid.closePanels();
+        SettingsPanel.Host host = grid.getPanelHost();
+        if ("settings".equals(panelType)) {
+            grid.showPanel(SettingsPanel.build(c, host));
+        } else if ("health".equals(panelType)) {
+            grid.showPanel(HealthPanel.build(c, host));
+        } else if ("debloat".equals(panelType)) {
+            grid.showPanel(DebloatPanel.build(c, host));
+        } else if ("firetv".equals(panelType)) {
+            grid.showPanel(FireTvSettingsPanel.build(c, host));
+        } else if ("setup".equals(panelType)) {
+            grid.showPanel(SetupPanel.build(c, host));
         }
     }
 

@@ -266,6 +266,7 @@ public class HomeWatchService extends Service {
      * @return false if there is no overlay, and the caller starts the activity instead.
      */
     private boolean showOverlay() {
+        OverlayPanelHost.dismiss();
         if (attached != null) {
             // A pick is in flight; Amazon's home behind the cover is expected until the
             // picked app starts.

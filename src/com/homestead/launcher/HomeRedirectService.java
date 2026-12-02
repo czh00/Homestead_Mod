@@ -331,6 +331,7 @@ public class HomeRedirectService extends AccessibilityService {
         suspendUntil = 0L;
         lastShow = now;
         Log.i(TAG, "Home pressed");
+        OverlayPanelHost.dismiss();
         RemoteActions.setKeyCapturing(this, false, null);
         // A press while the overlay is still up goes back to the grid; attach() leaves an
         // attached overlay as it is.
@@ -545,6 +546,7 @@ public class HomeRedirectService extends AccessibilityService {
     public void onDestroy() {
         cancelHide();
         detach();
+        OverlayPanelHost.dismiss();
         InfoHud.hide();
         RemoteActions.removeGlobalDimmer();
         try { unregisterReceiver(pkgs); } catch (Throwable t) { }
@@ -577,6 +579,7 @@ public class HomeRedirectService extends AccessibilityService {
     // ---------------------------------------------------------------- overlay
 
     private void attach() {
+        OverlayPanelHost.dismiss();
         if (attached != null && pickedEpoch == epoch) {
             // A pick is in flight; Amazon's launcher behind the cover is expected until
             // the picked app starts. Re-raising MainActivity here would cancel the launch.

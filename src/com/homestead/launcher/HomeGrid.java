@@ -176,6 +176,14 @@ public class HomeGrid implements SettingsPanel.Host {
      */
     private static int layoutGen;
     private int builtGen = -1;
+
+    public static void markLayoutDirty() {
+        layoutGen++;
+    }
+
+    public SettingsPanel.Host getPanelHost() {
+        return panelHost;
+    }
     /** Settings / TV Health render inside this window; Back pops one level. */
     private final List<View> panels = new ArrayList<View>();
     /** For each open panel, the view that had focus when the next one opened over it. */
