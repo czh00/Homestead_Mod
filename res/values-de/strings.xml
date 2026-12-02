@@ -152,7 +152,10 @@
   <string name="key_capture_reenter_help">Aktuelle Anzeige leeren und auf eine weitere Taste warten.</string>
   <string name="key_capture_add_new">+ Neue Taste abfangen &amp; hinzufügen</string>
   <string name="key_capture_note">Steuerkreuz, OK, Zurück (Back) und Startseite (Home) bleiben zur Navigation aktiv. Alle anderen Tasten werden abgefangen, um den KeyCode zu erkennen und neu zu belegen.</string>
-  <string name="set_remote_note">Erkannte Tasten werden oben in Echtzeit angezeigt. Falls Tasten in anderen Apps nicht reagieren, schalten Sie Homestead unter Fire TV Einstellungen -&gt; Barrierefreiheit aus und wieder ein.</string>
+  <string name="set_remote_note">Falls Tasten in anderen Apps nicht reagieren, schalten Sie Homestead unter Fire TV Einstellungen -&gt; Barrierefreiheit aus und wieder ein.</string>
+  <string name="set_remote_reset">Auf Standard zurücksetzen</string>
+  <string name="set_remote_reset_help">Setzt Kanal +/-, die vier Farbtasten, den Helligkeitsmodus und alle benutzerdefinierten Tasten auf Standardwerte zurück.</string>
+  <string name="set_remote_reset_done">Standardeinstellungen der Fernbedienung wiederhergestellt</string>
   <string name="key_ch_up">Kanal aufwärts (CH+)</string>
   <string name="key_ch_down">Kanal abwärts (CH-)</string>
   <string name="key_color_red">Rote Taste</string>

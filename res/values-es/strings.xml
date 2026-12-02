@@ -140,7 +140,10 @@
     <string name="key_capture_reenter_help">Limpiar la detección actual para capturar otro botón.</string>
     <string name="key_capture_add_new">+ Capturar y añadir botón</string>
     <string name="key_capture_note">Cruceta, OK, Atrás e Inicio siguen funcionando para navegar por el menú; el resto de botones se interceptan para detectar su código y reasignarlos.</string>
-    <string name="set_remote_note">El botón detectado se muestra arriba en tiempo real. Si los botones no responden dentro de otras apps, desactiva y vuelve a activar Homestead en Ajustes de Fire TV -&gt; Accesibilidad.</string>
+    <string name="set_remote_note">Si los botones no responden dentro de otras apps, desactiva y vuelve a activar Homestead en Ajustes de Fire TV -&gt; Accesibilidad.</string>
+    <string name="set_remote_reset">Restablecer valores predeterminados</string>
+    <string name="set_remote_reset_help">Restablece Canal +/-, los cuatro botones de color, el modo de brillo y todos los botones personalizados.</string>
+    <string name="set_remote_reset_done">Valores predeterminados restablecidos</string>
     <string name="key_ch_up">Canal + (CH+)</string>
     <string name="key_ch_down">Canal - (CH-)</string>
     <string name="key_color_red">Botón rojo</string>

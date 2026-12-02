@@ -152,7 +152,10 @@
   <string name="key_capture_reenter_help">Clear the current selection and wait for another remote key press.</string>
   <string name="key_capture_add_new">+ Capture &amp; Add New Key</string>
   <string name="key_capture_note">While in this screen, D-pad, OK, Back, and Home continue to work normally for navigation, while all other keys are intercepted to detect their keyCode and assign a custom replacement.</string>
-  <string name="set_remote_note">Detected key name and code are shown above in real time when you press buttons. If buttons do not respond inside other apps, toggle Homestead off and on in Fire TV Settings -&gt; Accessibility.</string>
+  <string name="set_remote_note">If buttons do not respond inside other apps, toggle Homestead off and on in Fire TV Settings -&gt; Accessibility.</string>
+  <string name="set_remote_reset">Restore defaults</string>
+  <string name="set_remote_reset_help">Reset Channel +/-, the four color buttons, brightness control mode, and all custom intercepted keys to their defaults.</string>
+  <string name="set_remote_reset_done">Remote button defaults restored</string>
   <string name="key_ch_up">Channel Up (CH+)</string>
   <string name="key_ch_down">Channel Down (CH-)</string>
   <string name="key_color_red">Red button</string>

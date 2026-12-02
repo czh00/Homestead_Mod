@@ -30,8 +30,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.text.Layout;
 import android.text.SpannableString;
-import android.text.StaticLayout;
-import android.text.TextPaint;
 import android.text.style.RelativeSizeSpan;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -338,13 +336,11 @@ public class HomeGrid implements SettingsPanel.Host {
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         // The clock, with the settings pills to its left when that shortcut row is chosen.
         dateText = new TextView(c);
-        dateText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         dateText.setLetterSpacing(0.1f);
-        dateText.setSingleLine(true);
+        TextFit.attach(dateText, 9, 13, 1);
         barResText = new TextView(c);
-        barResText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         barResText.setLetterSpacing(0.05f);
-        barResText.setSingleLine(true);
+        TextFit.attach(barResText, 8, 12, 1);
         topBar = new LinearLayout(c) {
             // The resource info and date are the first things to go when the clock and the pills do not fit side by
             // side (a 12-hour clock is wider): better drop them than a pill pushed off the screen.
@@ -395,22 +391,22 @@ public class HomeGrid implements SettingsPanel.Host {
         head = new LinearLayout(c);
         head.setOrientation(LinearLayout.VERTICAL);
         greet = new TextView(c);
-        greet.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         greet.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        greet.setMaxWidth(c.getResources().getDisplayMetrics().widthPixels * 55 / 100);
+        TextFit.attach(greet, 15, 26, 1);
         head.addView(greet);
 
         LinearLayout dateRow = new LinearLayout(c);
         dateRow.setOrientation(LinearLayout.HORIZONTAL);
         dateRow.setGravity(Gravity.CENTER_VERTICAL);
         date = new TextView(c);
-        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         date.setAlpha(0.8f);
+        TextFit.attach(date, 10, 15, 1);
         dateRow.addView(date);
 
         headResText = new TextView(c);
-        headResText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         headResText.setAlpha(0.75f);
-        headResText.setSingleLine(true);
+        TextFit.attach(headResText, 9, 13, 1);
         dateRow.addView(headResText);
 
         head.addView(dateRow);
@@ -1487,14 +1483,12 @@ public class HomeGrid implements SettingsPanel.Host {
     /** The translucent band and its title line; pinned to the bottom when pin is set. */
     private void addDock(AppModel.Item liveTv, List<AppModel.Item> apps, boolean pin) {
         TextView title = new TextView(ctx);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
+        TextFit.attach(title, 12, 24, 1);
         paintText(title);
         title.setText(liveTv != null ? liveTv.label : apps.get(0).label);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.bottomMargin = dp(10);
 
         int h = dp(DOCK_H_DP[Prefs.dockSize(ctx)]);
@@ -1612,25 +1606,18 @@ public class HomeGrid implements SettingsPanel.Host {
         text.setPadding(dp(24), dp(12), dp(24), dp(12));
 
         TextView title = new TextView(ctx);
-        title.setText(it.label);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        // A longer name ("TV en direct") would wrap and push the hint out of the tile: keep it
-        // on one line, smaller if it must be. The width is what the icon and paddings leave.
         int w = AppModel.cellW(ctx) * 2 + dp(GAP_DP);
-        float room = w - dp(24) - (it.glyph != 0 ? dp(56) : 0) - dp(48);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        for (int sp = 29; sp >= 20 && title.getPaint().measureText(it.label) > room; sp--) {
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        }
+        int room = Math.round(w - dp(24) - (it.glyph != 0 ? dp(56) : 0) - dp(48));
+        title.setText(it.label);
+        TextFit.attach(title, 14, 30, 1, room);
         text.addView(title);
 
         TextView hint = new TextView(ctx);
         hint.setText(ctx.getString(R.string.home_livetv_hint));
         hint.setTextColor(0xCCFFFFFF);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        TextFit.attach(hint, 10, 15, 2, room);
         text.addView(hint);
 
         // The same line icon as the Live TV card, large, left of the text.
@@ -1671,9 +1658,7 @@ public class HomeGrid implements SettingsPanel.Host {
 
         // With the bar, the space between the clock and the pills is the top title line.
         TextView spacer = new TextView(ctx);
-        spacer.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADER_SP);
-        spacer.setSingleLine(true);
-        spacer.setEllipsize(TextUtils.TruncateAt.END);
+        TextFit.attach(spacer, 10, HEADER_SP, 1);
         spacer.setGravity(Gravity.CENTER);
         spacer.setAlpha(0.8f);
         paintText(spacer);
@@ -1696,9 +1681,8 @@ public class HomeGrid implements SettingsPanel.Host {
             if (barResRule != null) barResRule.setVisibility(View.GONE);
             TextView chip = new TextView(ctx);
             chip.setTextColor(Color.WHITE);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            chip.setSingleLine(true);
-            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setMaxWidth(ctx.getResources().getDisplayMetrics().widthPixels * 45 / 100);
+            TextFit.attach(chip, 10, 16, 1);
             chip.setPadding(dp(12), dp(4), dp(12), dp(4));
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(dp(14));
@@ -1877,9 +1861,9 @@ public class HomeGrid implements SettingsPanel.Host {
         TextView tv = new TextView(ctx);
         tv.setText(shortLabel(it));
         tv.setTextColor(0xF2FFFFFF);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setLetterSpacing(0.03f);
-        tv.setSingleLine(true);
+        tv.setMaxWidth(dp(220));
+        TextFit.attach(tv, 9, 13, 1);
         row.addView(tv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1906,8 +1890,8 @@ public class HomeGrid implements SettingsPanel.Host {
         TextView title = new TextView(ctx);
         title.setText(it.label);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextFit.attach(title, 14, 24, 1);
         text.addView(title);
 
         List<String> pkgs = AppModel.reverted(ctx);
@@ -1915,9 +1899,7 @@ public class HomeGrid implements SettingsPanel.Host {
         hint.setText(ctx.getString(pkgs.size() == 1 ? R.string.home_restore_hint_one
                 : R.string.home_restore_hint_many, revertedNames(ctx, pkgs)));
         hint.setTextColor(0xE6FFFFFF);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        hint.setMaxLines(2);
-        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextFit.attach(hint, 10, 15, 2);
         text.addView(hint);
 
         // Two lines of hint do not fit a banner cell's height at every density, so the tile
@@ -2113,20 +2095,12 @@ public class HomeGrid implements SettingsPanel.Host {
         TextView h = new TextView(ctx);
         h.setText(text);
         paintText(h);
-        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADER_SP);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextFit.attach(h, 11, HEADER_SP, 1);
         line.addView(h);
         TextView name = new TextView(ctx);
         paintText(name);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADER_SP);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        if (Build.VERSION.SDK_INT >= 26) {
-            try {
-                name.setAutoSizeTextTypeUniformWithConfiguration(
-                        11, HEADER_SP, 1, TypedValue.COMPLEX_UNIT_SP);
-            } catch (Throwable ignored) { }
-        }
+        TextFit.attach(name, 10, HEADER_SP, 1);
         name.setGravity(Gravity.END);
         name.setAlpha(0.75f);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
@@ -2253,9 +2227,6 @@ public class HomeGrid implements SettingsPanel.Host {
                             revealInDock(v);
                             if (dockTitle != null) {
                                 dockTitle.setText(it.label);
-                                if (dockTitle.getWidth() > 0 && it.label != null) {
-                                    adjustTextSize(dockTitle, it.label, 14, 24, 1, dockTitle.getWidth(), 0);
-                                }
                             }
                         }
                     }
@@ -2474,13 +2445,7 @@ public class HomeGrid implements SettingsPanel.Host {
     /** Name a focused banner on its title line, and clear the line that named the last one. */
     private void showTitle(TextView slot, String name) {
         if (shownTitle != null && shownTitle != slot) shownTitle.setText("");
-        if (slot != null) {
-            slot.setText(name);
-            int maxSp = (slot == topTitle) ? 16 : HEADER_SP;
-            if (name != null && name.length() > 0 && slot.getWidth() > 0) {
-                adjustTextSize(slot, name, 11, maxSp, 1, slot.getWidth(), 0);
-            }
-        }
+        if (slot != null) slot.setText(name);
         shownTitle = slot;
         // The plain layout's chip shows only while it names something.
         if (topTitle != null && topTitle != barSpacer) {
@@ -2550,9 +2515,10 @@ public class HomeGrid implements SettingsPanel.Host {
                 TextView tag = new TextView(ctx);
                 tag.setText(R.string.home_connected);
                 tag.setTextColor(0xFF7BD88F);
-                tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 tag.setGravity(Gravity.CENTER);
-                col.addView(tag);
+                TextFit.attach(tag, 8, 12, 1, approxW);
+                col.addView(tag, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             cell.addView(col, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2728,61 +2694,9 @@ public class HomeGrid implements SettingsPanel.Host {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable t) { }
     }
 
-    /**
-     * Dynamically adjusts text size (字級) down from maxSp to minSp so text fits within
-     * the available width/height without clipping. Also enables native Android autosizing
-     * on API 26+.
-     */
     public static void autoFitText(final TextView tv, final CharSequence text,
                                    final int minSp, final int maxSp, final int maxLines, final int approxWidth) {
         tv.setText(text);
-        tv.setMaxLines(maxLines);
-        tv.setEllipsize(TextUtils.TruncateAt.END);
-
-        if (Build.VERSION.SDK_INT >= 26) {
-            try {
-                tv.setAutoSizeTextTypeUniformWithConfiguration(
-                        minSp, maxSp, 1, TypedValue.COMPLEX_UNIT_SP);
-            } catch (Throwable ignored) { }
-        }
-
-        if (approxWidth > 0 && text != null && text.length() > 0) {
-            adjustTextSize(tv, text, minSp, maxSp, maxLines, approxWidth, 0);
-        }
-
-        tv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View v, int left, int top, int right, int bottom,
-                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                int w = (right - left) - v.getPaddingLeft() - v.getPaddingRight();
-                int h = (bottom - top) - v.getPaddingTop() - v.getPaddingBottom();
-                if (w > 0) {
-                    adjustTextSize(tv, tv.getText(), minSp, maxSp, maxLines, w, h);
-                }
-            }
-        });
-    }
-
-    public static void adjustTextSize(TextView tv, CharSequence text,
-                                      int minSp, int maxSp, int maxLines, int width, int height) {
-        if (text == null || text.length() == 0 || width <= 0) return;
-        try {
-            float density = tv.getResources().getDisplayMetrics().scaledDensity;
-            TextPaint paint = new TextPaint(tv.getPaint());
-            int bestSp = minSp;
-            for (int sp = maxSp; sp >= minSp; sp--) {
-                paint.setTextSize(sp * density);
-                StaticLayout layout = new StaticLayout(text, paint, width,
-                        Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
-                if (layout.getLineCount() <= maxLines && (height <= 0 || layout.getHeight() <= height)) {
-                    bestSp = sp;
-                    break;
-                }
-            }
-            float targetPx = bestSp * density;
-            if (Math.abs(tv.getTextSize() - targetPx) > 0.5f) {
-                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, bestSp);
-            }
-        } catch (Throwable ignored) { }
+        TextFit.attach(tv, minSp, maxSp, maxLines, approxWidth);
     }
 }

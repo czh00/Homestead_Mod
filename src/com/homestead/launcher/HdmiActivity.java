@@ -117,7 +117,8 @@ public class HdmiActivity extends Activity {
 
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        status.setMaxWidth(getResources().getDisplayMetrics().widthPixels * 80 / 100);
+        TextFit.attach(status, 11, 18, 2);
         root.addView(status, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));

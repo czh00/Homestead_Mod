@@ -149,7 +149,10 @@
   <string name="key_capture_reenter_help">Effacer la sélection actuelle et attendre une autre touche.</string>
   <string name="key_capture_add_new">+ Capturer et ajouter une touche</string>
   <string name="key_capture_note">Les touches directionnelles, OK, Retour et Accueil restent actives pour naviguer, tandis que toutes les autres touches sont interceptées pour détecter leur code.</string>
-  <string name="set_remote_note">Les touches détectées s\'affichent ci-dessus en temps réel. Si les touches ne répondent pas dans d\'autres applications, désactivez puis réactivez Homestead dans Paramètres Fire TV -&gt; Accessibilité.</string>
+  <string name="set_remote_note">Si les touches ne répondent pas dans d\'autres applications, désactivez puis réactivez Homestead dans Paramètres Fire TV -&gt; Accessibilité.</string>
+  <string name="set_remote_reset">Rétablir par défaut</string>
+  <string name="set_remote_reset_help">Réinitialise les touches Chaîne +/-, les quatre touches couleur, le mode de luminosité et les touches capturées.</string>
+  <string name="set_remote_reset_done">Paramètres par défaut de la télécommande rétablis</string>
   <string name="key_ch_up">Chaîne + (CH+)</string>
   <string name="key_ch_down">Chaîne - (CH-)</string>
   <string name="key_color_red">Touche rouge</string>

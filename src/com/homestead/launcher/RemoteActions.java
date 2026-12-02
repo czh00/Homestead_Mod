@@ -143,17 +143,12 @@ public final class RemoteActions {
     }
 
     public static String findKeyId(int keyCode) {
-        if (isVidInfoKey(keyCode)) return "vid_info";
         if (isChannelUp(keyCode)) return "ch_up";
         if (isChannelDown(keyCode)) return "ch_down";
         if (isRedKey(keyCode)) return "red";
         if (isGreenKey(keyCode)) return "green";
         if (isYellowKey(keyCode)) return "yellow";
         if (isBlueKey(keyCode)) return "blue";
-        int appIdx = getAppKeyIndex(keyCode);
-        if (appIdx >= 1 && appIdx <= 4) return "app_" + appIdx;
-        int num = getNumberFromKey(keyCode);
-        if (num >= 0 && num <= 9) return "num_" + num;
         return null;
     }
 
@@ -170,22 +165,16 @@ public final class RemoteActions {
 
     /**
      * Chooses the keyId used when configuring a newly captured keyCode.
-     * Primary dedicated remote keys keep their named slots; everything else (including
-     * overloaded alias keys such as GUIDE, CAPTIONS, F1, MENU, MEDIA, VOL, DPAD, etc.)
-     * gets an independent code_N slot.
+     * Channel and primary color keys keep their named slots; everything else gets
+     * an independent code_N slot.
      */
     public static String captureKeyId(int keyCode) {
-        if (isVidInfoKey(keyCode)) return "vid_info";
         if (isChannelUp(keyCode)) return "ch_up";
         if (isChannelDown(keyCode)) return "ch_down";
         if (keyCode == KeyEvent.KEYCODE_PROG_RED) return "red";
         if (keyCode == KeyEvent.KEYCODE_PROG_GREEN) return "green";
         if (keyCode == KeyEvent.KEYCODE_PROG_YELLOW) return "yellow";
         if (keyCode == KeyEvent.KEYCODE_PROG_BLUE) return "blue";
-        int appIdx = getAppKeyIndex(keyCode);
-        if (appIdx >= 1 && appIdx <= 4) return "app_" + appIdx;
-        int num = getNumberFromKey(keyCode);
-        if (num >= 0 && num <= 9) return "num_" + num;
         return "code_" + keyCode;
     }
 
@@ -764,11 +753,7 @@ public final class RemoteActions {
         if (keyCapturing || keyTesting) {
             return true;
         }
-        String[] keys = {
-                "vid_info", "ch_up", "ch_down", "red", "green", "yellow", "blue",
-                "app_1", "app_2", "app_3", "app_4",
-                "num_0", "num_1", "num_2", "num_3", "num_4", "num_5", "num_6", "num_7", "num_8", "num_9"
-        };
+        String[] keys = { "ch_up", "ch_down", "red", "green", "yellow", "blue" };
         for (String k : keys) {
             if (!Prefs.keyAction(c, k).isEmpty() || !Prefs.keyLongAction(c, k).isEmpty()) {
                 return true;
@@ -1302,13 +1287,6 @@ public final class RemoteActions {
                 text = c.getString(R.string.hud_brightness, level, maskPercent);
             }
             hudText.setText(text);
-            if (text.length() > 22) {
-                hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            } else if (text.length() > 16) {
-                hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            } else {
-                hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            }
         }
         if (hudBarFill != null) {
             ViewGroup.LayoutParams p = hudBarFill.getLayoutParams();
@@ -1360,15 +1338,10 @@ public final class RemoteActions {
 
         hudText = new TextView(c);
         hudText.setTextColor(Color.WHITE);
-        hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         hudText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         hudText.setGravity(Gravity.CENTER);
-        if (Build.VERSION.SDK_INT >= 26) {
-            try {
-                hudText.setAutoSizeTextTypeUniformWithConfiguration(
-                        12, 18, 1, TypedValue.COMPLEX_UNIT_SP);
-            } catch (Throwable ignored) { }
-        }
+        hudText.setMaxWidth(c.getResources().getDisplayMetrics().widthPixels * 75 / 100);
+        TextFit.attach(hudText, 11, 18, 1);
         root.addView(hudText);
 
         FrameLayout barTrack = new FrameLayout(c);

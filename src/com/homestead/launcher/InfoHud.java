@@ -622,14 +622,16 @@ public final class InfoHud {
         TextView title = new TextView(c);
         title.setText(c.getString(R.string.info_hud_title));
         title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(10);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setMaxWidth(dp(c, 100));
+        TextFit.attach(title, 7, 10, 1);
         header.addView(title);
 
         TextView closeHint = new TextView(c);
         closeHint.setText(" (" + c.getString(R.string.info_hud_hint) + ")");
         closeHint.setTextColor(0xFF8FA3B8);
-        closeHint.setTextSize(9);
+        closeHint.setMaxWidth(dp(c, 110));
+        TextFit.attach(closeHint, 6, 9, 1);
         header.addView(closeHint);
 
         root.addView(header);
@@ -667,7 +669,7 @@ public final class InfoHud {
         TextView lbl = new TextView(c);
         lbl.setText(label + ":");
         lbl.setTextColor(0xFF94A3B8);
-        lbl.setTextSize(10);
+        TextFit.attach(lbl, 6, 10, 1, dp(c, 44));
         LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
                 dp(c, 44), ViewGroup.LayoutParams.WRAP_CONTENT);
         row.addView(lbl, lLp);
@@ -675,16 +677,14 @@ public final class InfoHud {
         TextView val = new TextView(c);
         val.setText("-");
         val.setTextColor(valueColor);
-        val.setTextSize(10);
         val.setTypeface(Typeface.DEFAULT_BOLD);
-        val.setSingleLine(true);
-        val.setEllipsize(TextUtils.TruncateAt.END);
         val.setGravity(Gravity.START);
         LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vLp.leftMargin = dp(c, 3);
         val.setLayoutParams(vLp);
         val.setMaxWidth(dp(c, 150));
+        TextFit.attach(val, 6, 10, 1, dp(c, 150));
         row.addView(val);
 
         parent.addView(row);

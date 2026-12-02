@@ -1177,9 +1177,9 @@ public final class OnboardingPanel {
         final TextView b = new TextView(c);
         b.setText(label);
         b.setTextColor(primary ? WHITE : BODY);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, inSheet ? 15 : 16);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
+        TextFit.attach(b, 10, inSheet ? 15 : 16, 2);
         if (inSheet) b.setPadding(dp(22), dp(12), dp(22), dp(12));
         else b.setPadding(dp(26), dp(13), dp(26), dp(13));
         final int rest = primary ? (inSheet ? 0x24FFFFFF : ROW) : Color.TRANSPARENT;
@@ -1208,9 +1208,9 @@ public final class OnboardingPanel {
         final TextView b = new TextView(c);
         b.setText(on ? "✓  " + label : label);
         b.setTextColor(on ? WHITE : BODY);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
+        TextFit.attach(b, 10, 15, 1);
         b.setPadding(dp(18), dp(9), dp(18), dp(9));
         final GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(20));
@@ -1521,14 +1521,15 @@ public final class OnboardingPanel {
         row.setBackground(bg);
 
         TextView label = text(s(R.string.opt_dock_size), 15, WHITE, Typeface.NORMAL);
-        label.setMaxLines(2);
+        TextFit.attach(label, 10, 15, 2);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final TextView less = text("‹", 22, WHITE, Typeface.NORMAL);
         final TextView value = text("", 15, OK, Typeface.NORMAL);
         final TextView more = text("›", 22, WHITE, Typeface.NORMAL);
         value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         value.setGravity(Gravity.CENTER);
-        value.setSingleLine(true);
+        value.setMaxWidth(dp(140));
+        TextFit.attach(value, 10, 15, 1);
         less.setPadding(dp(8), 0, dp(8), dp(2));
         more.setPadding(dp(8), 0, dp(8), dp(2));
         row.addView(less, wrap());
@@ -1631,8 +1632,7 @@ public final class OnboardingPanel {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             caption = text(" ", 14, MUTE, Typeface.NORMAL);
-            caption.setSingleLine(true);
-            caption.setEllipsize(TextUtils.TruncateAt.END);
+            TextFit.attach(caption, 9, 14, 1);
             content.addView(caption, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -1785,6 +1785,7 @@ public final class OnboardingPanel {
     private TextView title(String s) {
         TextView t = text(s, inSheet ? 24 : 30, WHITE, Typeface.NORMAL);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextFit.attach(t, 14, inSheet ? 24 : 30, 2);
         return t;
     }
 

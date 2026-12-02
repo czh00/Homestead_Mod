@@ -90,9 +90,12 @@ public class Panel {
 
         TextView t = text(title, style == SHEET ? 24 : 28, TEXT);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextFit.attach(t, 14, style == SHEET ? 24 : 28, 2);
         list.addView(t, lp(0, dp(2)));
         if (subtitle != null) {
-            list.addView(text(subtitle, 14, SUB), lp(0, dp(14)));
+            TextView sub = text(subtitle, 14, SUB);
+            TextFit.attach(sub, 10, 14, 3);
+            list.addView(sub, lp(0, dp(14)));
         } else {
             // A fixed height: a bare View asked to wrap its content takes all the space left.
             list.addView(new View(c), new LinearLayout.LayoutParams(
@@ -158,8 +161,7 @@ public class Panel {
             foot.addView(rule, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2)));
             foot.addView(helpBody, lp(dp(12), 0));
-            helpBody.setMaxLines(12);
-            helpBody.setEllipsize(TextUtils.TruncateAt.END);
+            TextFit.attach(helpBody, 9, 13, 12);
             sheet.addView(foot, lp(dp(6), 0));
             helpBox = foot;
             helpBox.setVisibility(View.GONE);
@@ -189,8 +191,9 @@ public class Panel {
             pbg.setCornerRadius(dp(18));
             pane.setBackground(pbg);
             pane.addView(helpTitle, lp(0, dp(10)));
-            pane.addView(helpBody, lp(0, 0));
-            pane.addView(new View(c), new LinearLayout.LayoutParams(
+            TextFit.attach(helpTitle, 13, 19, 2);
+            TextFit.attach(helpBody, 10, 15, 0);
+            pane.addView(helpBody, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             pane.addView(statusBox, lp(dp(12), 0));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
@@ -252,6 +255,7 @@ public class Panel {
         TextView h = text(text.toUpperCase(Locale.US), 12, HEAD);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setLetterSpacing(0.12f);
+        TextFit.attach(h, 9, 12, 2);
         column.addView(h, lp(firstHeader ? dp(4) : dp(22), dp(8)));
         firstHeader = false;
         section = new Section();
@@ -300,8 +304,7 @@ public class Panel {
         line.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView l = text(label, 17, TEXT);
-        l.setMaxLines(2);
-        l.setEllipsize(TextUtils.TruncateAt.END);
+        TextFit.attach(l, 10, 17, 2);
         line.addView(l, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
         line.name = l;
@@ -319,7 +322,7 @@ public class Panel {
 
         TextView v = text(value == null ? "" : value, 15, DEFAULT_VALUE);
         v.setGravity(Gravity.END);
-        v.setMaxLines(2);
+        TextFit.attach(v, 9, 15, 2);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.leftMargin = dp(14);
@@ -381,8 +384,10 @@ public class Panel {
 
         TextView l = text(label.toUpperCase(Locale.US), 11, MUTE);
         l.setLetterSpacing(0.1f);
+        TextFit.attach(l, 9, 11, 1);
         box.addView(l, lp(0, dp(2)));
         TextView v = text("", 15, DEFAULT_VALUE);
+        TextFit.attach(v, 10, 15, 4);
         box.addView(v, lp(0, 0));
 
         statusBox.addView(box, lp(statusBox.getChildCount() == 0 ? 0 : dp(8), 0));
@@ -423,9 +428,6 @@ public class Panel {
         } else {
             helpTitle.setText(r.label.getText());
             String b = body != null ? body : (subtitle == null ? "" : subtitle);
-            // The pane does not scroll, so the longest explanations get a smaller size.
-            helpBody.setTextSize(TypedValue.COMPLEX_UNIT_SP,
-                    b.length() > 700 ? 12 : b.length() > 420 ? 13 : 15);
             helpBody.setText(b);
         }
     }

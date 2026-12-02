@@ -86,15 +86,15 @@ public class RenameDialogActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText(R.string.rename_input_title);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(Color.WHITE);
+        TextFit.attach(title, 13, 22, 2);
         card.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText(getString(R.string.rename_port_info, origName));
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setTextColor(0xFF8E9BAE);
+        TextFit.attach(sub, 10, 14, 2);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         subLp.topMargin = dp(4);
@@ -195,8 +195,8 @@ public class RenameDialogActivity extends Activity {
     private Button makeButton(String text, final boolean isPrimary) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextFit.attach(b, 10, 15, 1);
         b.setPadding(dp(20), dp(10), dp(20), dp(10));
         b.setFocusable(true);
         b.setFocusableInTouchMode(true);

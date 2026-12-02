@@ -322,7 +322,6 @@ public final class Prefs {
         if ("ch_up".equals(keyId)) def = "brightness_up";
         else if ("ch_down".equals(keyId)) def = "brightness_down";
         else if ("red".equals(keyId)) def = "sleep";
-        else if ("vid_info".equals(keyId)) def = "screen_display";
         return sp(c).getString("remote_action_" + keyId, def);
     }
     public static void setKeyAction(Context c, String keyId, String action) {
@@ -331,14 +330,38 @@ public final class Prefs {
 
     public static String keyLongAction(Context c, String keyId) {
         String def = "";
-        if ("vid_info".equals(keyId)) def = "info_hud";
-        else if ("ch_up".equals(keyId)) def = "mask_off";
+        if ("ch_up".equals(keyId)) def = "mask_off";
         else if ("ch_down".equals(keyId)) def = "mask_100";
-        String val = sp(c).getString("remote_long_action_" + keyId, def);
-        return (val != null && !val.isEmpty()) ? val : def;
+        return sp(c).getString("remote_long_action_" + keyId, def);
     }
     public static void setKeyLongAction(Context c, String keyId, String action) {
         sp(c).edit().putString("remote_long_action_" + keyId, action == null ? "" : action).apply();
+    }
+
+    /** Restores remote button mappings, custom captured keys, and brightness settings to defaults. */
+    public static void resetRemoteDefaults(Context c) {
+        SharedPreferences.Editor e = sp(c).edit();
+        String[] presetKeys = {
+                "ch_up", "ch_down", "red", "green", "yellow", "blue",
+                "vid_info", "app_1", "app_2", "app_3", "app_4",
+                "num_0", "num_1", "num_2", "num_3", "num_4",
+                "num_5", "num_6", "num_7", "num_8", "num_9"
+        };
+        for (String k : presetKeys) {
+            e.remove("remote_action_" + k);
+            e.remove("remote_long_action_" + k);
+        }
+        List<Integer> customCodes = customKeyCodes(c);
+        for (int i = 0; i < customCodes.size(); i++) {
+            int code = customCodes.get(i);
+            e.remove("remote_action_code_" + code);
+            e.remove("remote_long_action_code_" + code);
+            e.remove("custom_key_name_" + code);
+        }
+        e.remove(K_CUSTOM_KEY_CODES);
+        e.remove(K_BRIGHTNESS_MODE);
+        e.putInt(K_SCREEN_BRIGHTNESS, 100);
+        e.apply();
     }
 
     public static List<Integer> customKeyCodes(Context c) {
