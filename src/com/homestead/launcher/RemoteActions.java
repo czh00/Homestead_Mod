@@ -81,26 +81,10 @@ public final class RemoteActions {
     private static volatile boolean keyTesting = false;
     private static volatile boolean keyCapturing = false;
     private static KeyCaptureListener captureListener;
-    private static int pendingCaptureCode = 0;
-    private static int ignoreNextUpCode = 0;
-    private static long ignoreNextUpUntil = 0L;
 
     public interface KeyCaptureListener {
-        void onKeyDownDetected(int keyCode, String keyName);
         void onKeyCaptured(int keyCode, String keyName);
     }
-
-    private static final Runnable CAPTURE_FALLBACK = new Runnable() {
-        @Override
-        public void run() {
-            if (keyCapturing && pendingCaptureCode != 0 && activeContext != null) {
-                int code = pendingCaptureCode;
-                ignoreNextUpCode = code;
-                ignoreNextUpUntil = SystemClock.uptimeMillis() + 500L;
-                finishKeyCapture(activeContext, code);
-            }
-        }
-    };
 
     public static void setKeyTesting(boolean testing) {
         keyTesting = testing;
@@ -111,14 +95,8 @@ public final class RemoteActions {
     }
 
     public static void setKeyCapturing(Context c, boolean capturing, KeyCaptureListener listener) {
-        MAIN.removeCallbacks(CAPTURE_FALLBACK);
         keyCapturing = capturing;
         captureListener = capturing ? listener : null;
-        pendingCaptureCode = 0;
-        if (!capturing) {
-            ignoreNextUpCode = 0;
-            ignoreNextUpUntil = 0L;
-        }
         if (c != null) {
             updateKeyFilter(c.getApplicationContext());
         }
@@ -134,24 +112,6 @@ public final class RemoteActions {
             name = name.substring(8);
         }
         return name;
-    }
-
-    private static void finishKeyCapture(final Context c, final int code) {
-        MAIN.removeCallbacks(CAPTURE_FALLBACK);
-        final KeyCaptureListener listener = captureListener;
-        keyCapturing = false;
-        captureListener = null;
-        pendingCaptureCode = 0;
-        updateKeyFilter(c.getApplicationContext());
-        final String name = cleanKeyName(code);
-        if (listener != null) {
-            MAIN.post(new Runnable() {
-                @Override
-                public void run() {
-                    listener.onKeyCaptured(code, name);
-                }
-            });
-        }
     }
 
     public static int getLastKeyCode() {
@@ -464,49 +424,27 @@ public final class RemoteActions {
         activeContext = c.getApplicationContext();
         int code = event.getKeyCode();
 
-        // Full-key intercept capture mode: exclude ONLY Back and Home; intercept all other keys.
+        // Full-key intercept capture mode: exclude Back, Home, D-pad directions, and OK/Enter
+        // so UI operation stays responsive; intercept all other keys and report keyCode.
         if (keyCapturing) {
-            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME) {
+            if (isNavKey(code) || code == KeyEvent.KEYCODE_HOME) {
                 return false;
             }
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (event.getRepeatCount() == 0) {
-                    recordKey(c, event);
-                    pendingCaptureCode = code;
-                    final KeyCaptureListener listener = captureListener;
-                    final int capturedCode = code;
-                    final String capturedName = cleanKeyName(code);
-                    if (listener != null) {
-                        MAIN.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                listener.onKeyDownDetected(capturedCode, capturedName);
-                            }
-                        });
-                    }
-                    MAIN.removeCallbacks(CAPTURE_FALLBACK);
-                    MAIN.postDelayed(CAPTURE_FALLBACK, 700L);
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                recordKey(c, event);
+                final KeyCaptureListener listener = captureListener;
+                final int capturedCode = code;
+                final String capturedName = cleanKeyName(code);
+                if (listener != null) {
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            listener.onKeyCaptured(capturedCode, capturedName);
+                        }
+                    });
                 }
-                return true;
-            }
-            if (event.getAction() == KeyEvent.ACTION_UP) {
-                if (code == pendingCaptureCode) {
-                    finishKeyCapture(c, code);
-                }
-                return true;
             }
             return true;
-        }
-
-        // Consume a late ACTION_UP right after fallback completion so it does not click the UI
-        if (ignoreNextUpCode != 0 && code == ignoreNextUpCode
-                && SystemClock.uptimeMillis() <= ignoreNextUpUntil) {
-            if (event.getAction() == KeyEvent.ACTION_UP) {
-                ignoreNextUpCode = 0;
-                return true;
-            }
-        } else if (ignoreNextUpCode != 0 && SystemClock.uptimeMillis() > ignoreNextUpUntil) {
-            ignoreNextUpCode = 0;
         }
 
         // In test mode, allow UI navigation keys (D-pad & Back) to pass through to the UI

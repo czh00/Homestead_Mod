@@ -1263,13 +1263,6 @@ public final class SettingsPanel {
         final Runnable[] startCaptureHolder = new Runnable[1];
         final RemoteActions.KeyCaptureListener captureListener = new RemoteActions.KeyCaptureListener() {
             @Override
-            public void onKeyDownDetected(int keyCode, String keyName) {
-                keyRow.setValue(keyName + " (" + keyCode + ")");
-                statusRow.setValue(c.getString(R.string.key_capture_holding));
-                statusRow.setValueColor(0xFFFFD54F);
-            }
-
-            @Override
             public void onKeyCaptured(int keyCode, String keyName) {
                 String kid = RemoteActions.captureKeyId(keyCode);
                 capturedKeyId[0] = kid;
@@ -1292,21 +1285,37 @@ public final class SettingsPanel {
                 statusRow.setValueColor(0xFFFFB74D);
                 keyRow.setValue(c.getString(R.string.key_capture_wait_hint));
                 refreshCaptured.run();
-                backRow.cell.requestFocus();
                 RemoteActions.setKeyCapturing(c, true, captureListener);
+            }
+        };
+
+        final View.OnAttachStateChangeListener pickerResume = new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) { }
+            public void onViewDetachedFromWindow(View v) {
+                boolean alive = android.os.Build.VERSION.SDK_INT >= 19
+                        ? p.root.isAttachedToWindow() : p.root.getParent() != null;
+                if (alive) {
+                    RemoteActions.setKeyCapturing(c, true, captureListener);
+                }
             }
         };
 
         shortRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (capturedKeyId[0] == null) return;
-                host.showPanel(buildActionPicker(c, host, capturedKeyId[0], false, refreshCaptured));
+                RemoteActions.setKeyCapturing(c, false, null);
+                View picker = buildActionPicker(c, host, capturedKeyId[0], false, refreshCaptured);
+                picker.addOnAttachStateChangeListener(pickerResume);
+                host.showPanel(picker);
             }
         });
         longRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (capturedKeyId[0] == null) return;
-                host.showPanel(buildActionPicker(c, host, capturedKeyId[0], true, refreshCaptured));
+                RemoteActions.setKeyCapturing(c, false, null);
+                View picker = buildActionPicker(c, host, capturedKeyId[0], true, refreshCaptured);
+                picker.addOnAttachStateChangeListener(pickerResume);
+                host.showPanel(picker);
             }
         });
         clearRow.cell.setOnClickListener(new View.OnClickListener() {
@@ -1326,6 +1335,8 @@ public final class SettingsPanel {
             public void onViewAttachedToWindow(View v) {
                 if (capturedKeyId[0] == null) {
                     startCaptureHolder[0].run();
+                } else {
+                    RemoteActions.setKeyCapturing(c, true, captureListener);
                 }
             }
             public void onViewDetachedFromWindow(View v) {
