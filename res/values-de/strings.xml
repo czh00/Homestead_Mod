@@ -51,8 +51,7 @@
   <string name="lang_tv">Sprache des TVs</string>
   <!-- Optionen des Startbildschirms -->
   <string name="opt_greeting">Begrüßung</string>
-  <string name="opt_greeting_help">„Guten Morgen“, „Guten Tag“ oder „Guten Abend“ oben links. Wird bei eingeschalteter Verknüpfungsleiste nicht angezeigt.</string>
-  <string name="opt_greeting_bar">nicht mit der Verknüpfungsleiste</string>
+  <string name="opt_greeting_help">„Guten Morgen“, „Guten Tag“ oder „Guten Abend“ oben links. Mit der oberen Leiste steht die Begrüßung unter der Uhr.</string>
   <string name="opt_date">Datum</string>
   <string name="opt_date_help">Unter der Begrüßung oder neben der Uhr, wenn die Verknüpfungsleiste an ist. Beide Formate folgen der Sprache des TVs.</string>
   <string name="set_firetv_help">Amazons Einstellungsseiten, die von hier aus geöffnet werden, etwa Netzwerk, Bluetooth und Anwendungen, sein vollständiges Einstellungsmenü und Einstellungsverknüpfungen für den Startbildschirm.</string>
@@ -71,12 +70,8 @@
   <string name="opt_design_help">Klassisch: die Bereiche, jeder unter seiner Überschrift. Dock: die ersten Ihrer TV-Apps in ihrer Sortierreihenfolge auf einem Band unten auf dem ersten Bildschirm, mit einem Leuchten in der Farbe der gewählten App, alles andere in einem Raster darunter in der unter Zeilenreihenfolge gewählten Reihenfolge, und Uhr und Einstellungen in einer Leiste oben.</string>
   <string name="opt_design_classic">Klassisch</string>
   <string name="opt_design_dock">Dock</string>
-  <string name="opt_dock_size">Dockgröße</string>
-  <string name="opt_dock_size_help">Wie groß die Kacheln im Dock sind. Bei den größeren Größen passen weniger hinein.</string>
-  <string name="opt_dock_s">Klein</string>
-  <string name="opt_dock_m">Mittel</string>
-  <string name="opt_dock_l">Groß</string>
-  <string name="opt_dock_xl">Sehr groß</string>
+  <string name="opt_dock_tiles">Kacheln im Dock</string>
+  <string name="opt_dock_tiles_help">Wie viele Kacheln das Dock fasst, von 2 bis 8. Je weniger, desto größer.</string>
 
   <!-- Einstellungen -->
   <string name="set_title">Einstellungen</string>
@@ -815,7 +810,7 @@
   <string name="db_channels_t">Fire TV Channels</string>
   <string name="db_channels_n">Die kostenlose werbefinanzierte Senderzeile und der Live-Eingang.</string>
   <string name="db_livetab_t">Live-Tab und Programmführer</string>
-  <string name="db_livetab_n">Der Live-Tab, der Programmführer und der Live-TV-Player. Ausschalten entfernt alle drei und damit auch Homesteads Live-TV-Kachel.</string>
+  <string name="db_livetab_n">Der Live-Tab, der Programmführer und der Live-TV-Player. Ausschalten entfernt alle drei und damit auch Homesteads Live-TV-Kachel. Auf manchen Fernsehern brauchen auch die HDMI-Eingänge ihn: Ohne ihn zeigen sie ein schwarzes Bild.</string>
   <string name="db_matter_t">Matter-Smart-Home-Hub</string>
   <string name="db_matter_n">Ermöglicht dem TV, als Matter-Smart-Home-Steuerung zu dienen.</string>
   <string name="db_ffsprov_t">Frustration-Free Setup (FFS)</string>
@@ -947,4 +942,41 @@
   <string name="set_apps_one">Apps in einer Zeile</string>
   <string name="set_apps_one_help">TV-Apps und die übrigen Apps zusammen in einem Raster, als eine Liste sortiert. Die übrigen Apps bekommen breite Kacheln aus ihren Symbolen.</string>
   <string name="ro_in_apps">in Anwendungen</string>
+
+  <!-- Videoeingänge umbenennen -->
+  <string name="tm_rename">Umbenennen</string>
+  <string name="tm_rename_help">Geben Sie diesem Videoeingang einen eigenen Namen (zum Beispiel PlayStation, TV-Box oder PC).</string>
+  <string name="tm_rename_hint">Eigener Name (z. B. PlayStation)</string>
+  <string name="tm_rename_save">Namen speichern</string>
+  <string name="tm_rename_reset">Zurück zum ursprünglichen Namen</string>
+  <string name="tm_rename_presets">Namensvorschläge</string>
+  <string name="tm_preset_tvbox">TV-Box</string>
+  <string name="tm_preset_soundbar">Soundbar</string>
+
+  <!-- Live-Wetter-Hintergrund -->
+  <string name="bg_animated">Animiert</string>
+  <string name="bg_anim_weather">Live-Wetter</string>
+  <string name="bg_anim_weather_help">Eine Landschaft, die dem Wetter draußen folgt: Tag oder Nacht, Regen, Schnee, Nebel und Gewitter. Das Wetter kommt von Open-Meteo, für den unter Wetterort festgelegten Ort.</string>
+  <string name="weather_location">Wetterort</string>
+  <string name="weather_location_help">Der Ort, den Live-Wetter zeigt. Es wird nichts abgefragt, bis Sie eine Stadt eingeben oder den automatischen Standort einschalten.</string>
+  <string name="weather_status">Aktuelles Wetter</string>
+  <string name="weather_status_help">Auswählen, um das Wetter jetzt neu abzurufen.</string>
+  <string name="weather_city">Stadt</string>
+  <string name="weather_city_help">Die Stadt, deren Wetter gezeigt wird. Ihr Name wird an Open-Meteo gesendet, um sie zu finden.</string>
+  <string name="weather_auto">Automatischer Standort</string>
+  <string name="weather_auto_help">Aus, bis Sie ihn einschalten. Eingeschaltet fragt Homestead bei geojs.io, in welchem Ort Ihre Internetadresse liegt, und nutzt die Stadt oben nur, wenn das fehlschlägt.</string>
+  <string name="weather_auto_on">automatisch</string>
+  <string name="weather_auto_city">auto (%1$s)</string>
+  <string name="weather_city_hint">Name der Stadt (zum Beispiel Hamburg)</string>
+  <string name="weather_city_save">Stadt speichern</string>
+  <string name="weather_city_clear">Löschen</string>
+  <string name="weather_none">nicht festgelegt</string>
+  <string name="weather_loading">wird aktualisiert\u2026</string>
+  <string name="weather_failed">nicht verfügbar</string>
+  <string name="weather_cond_clear">Klar</string>
+  <string name="weather_cond_cloudy">Bewölkt</string>
+  <string name="weather_cond_fog">Nebel</string>
+  <string name="weather_cond_rain">Regen</string>
+  <string name="weather_cond_snow">Schnee</string>
+  <string name="weather_cond_storm">Gewitter</string>
 </resources>

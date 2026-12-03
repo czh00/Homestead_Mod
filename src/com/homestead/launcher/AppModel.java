@@ -128,6 +128,8 @@ public final class AppModel {
         public long lastUsed;
         /** Inputs and Live TV: line icon (res/drawable), tinted in code; 0 if none. */
         public int glyph;
+        /** Inputs: the TV's own name, which the order goes by; label may be a name given in the tile menu. */
+        public String tvLabel;
         /** Inputs: the TV reports a device on this input. */
         public boolean connected;
         /** The banner's dominant colour, for the dock design's glow; 0 without a banner. */
@@ -576,12 +578,16 @@ public final class AppModel {
                     }
                 }
                 it.defaultLabel = def;
+                it.tvLabel = def;
                 boolean isHdmi = def.toUpperCase(Locale.US).startsWith("HDMI")
                         || (it.inputId != null && it.inputId.toUpperCase(Locale.US).contains("HDMI"))
                         || (info.getType() == TvInputInfo.TYPE_HDMI);
                 it.glyph = isHdmi ? R.drawable.ic_in_hdmi : R.drawable.ic_in_composite;
 
                 String custom = Prefs.customInputLabel(c, it.inputId);
+                if (custom == null || custom.isEmpty()) {
+                    custom = Prefs.inputName(c, it.key());
+                }
                 it.label = (custom != null && custom.length() > 0) ? custom : def;
                 it.connected = inputConnected(tim, it.inputId);
                 ITEMS.add(it);
@@ -836,17 +842,17 @@ public final class AppModel {
                 if (px != py) return px < py ? -1 : 1;
                 if (x.type != y.type) return rank(x.type) - rank(y.type);
                 if (x.type == TYPE_INPUT) {
+                    String nx = x.tvLabel != null ? x.tvLabel : x.defaultLabel != null ? x.defaultLabel : x.label != null ? x.label : "";
+                    String ny = y.tvLabel != null ? y.tvLabel : y.defaultLabel != null ? y.defaultLabel : y.label != null ? y.label : "";
                     boolean xh = (x.glyph == R.drawable.ic_in_hdmi)
-                            || (x.label != null && x.label.toUpperCase(Locale.US).startsWith("HDMI"))
-                            || (x.defaultLabel != null && x.defaultLabel.toUpperCase(Locale.US).startsWith("HDMI"));
+                            || nx.toUpperCase(Locale.US).startsWith("HDMI");
                     boolean yh = (y.glyph == R.drawable.ic_in_hdmi)
-                            || (y.label != null && y.label.toUpperCase(Locale.US).startsWith("HDMI"))
-                            || (y.defaultLabel != null && y.defaultLabel.toUpperCase(Locale.US).startsWith("HDMI"));
+                            || ny.toUpperCase(Locale.US).startsWith("HDMI");
                     if (xh != yh) return xh ? -1 : 1;
-                    int portX = InputChooserActivity.extractPortNumber(x.defaultLabel, x.inputId);
-                    int portY = InputChooserActivity.extractPortNumber(y.defaultLabel, y.inputId);
+                    int portX = InputChooserActivity.extractPortNumber(nx, x.inputId);
+                    int portY = InputChooserActivity.extractPortNumber(ny, y.inputId);
                     if (portX != portY) return portX < portY ? -1 : 1;
-                    return collator.compare(x.label != null ? x.label : "", y.label != null ? y.label : "");
+                    return collator.compare(nx, ny);
                 }
                 if (x.type != TYPE_APP) return 0;
                 if (!oneRow && x.tvApp != y.tvApp) return x.tvApp ? -1 : 1;

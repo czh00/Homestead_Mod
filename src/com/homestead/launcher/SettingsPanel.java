@@ -213,15 +213,14 @@ public final class SettingsPanel {
     private static View buildHome(final Context c, final Host host, final Runnable changed) {
         final Panel p = new Panel(c, c.getString(R.string.set_home), null, Panel.SHEET);
 
-        // The design first: it decides what the rest of the page means. Dock size shows
-        // only with Dock; Row order (further down) keeps one order per design.
+        // The design first: it decides what the rest of the page means. The dock's number
+        // of tiles shows only with Dock; Row order (further down) keeps one order per design.
         final int[] designs = { R.string.opt_design_classic, R.string.opt_design_dock };
-        final int[] sizes = { R.string.opt_dock_s, R.string.opt_dock_m, R.string.opt_dock_l, R.string.opt_dock_xl };
         final Panel.Row[] orderRow = new Panel.Row[1];
         final Panel.Row design = p.addRow(c.getString(R.string.opt_design),
                 c.getString(designs[Prefs.design(c)]), null);
-        final Panel.Row dockSize = p.addRow(c.getString(R.string.opt_dock_size),
-                c.getString(sizes[Prefs.dockSize(c)]), null);
+        final Panel.Row dockSize = p.addRow(c.getString(R.string.opt_dock_tiles),
+                String.valueOf(Prefs.dockTiles(c)), null);
         dockSize.cell.setVisibility(Prefs.design(c) == Prefs.DESIGN_DOCK ? View.VISIBLE : View.GONE);
         design.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -237,13 +236,14 @@ public final class SettingsPanel {
         design.setHelp(c.getString(R.string.opt_design_help));
         dockSize.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                int n = (Prefs.dockSize(c) + 1) % sizes.length;
-                Prefs.setDockSize(c, n);
-                dockSize.setValue(c.getString(sizes[n]));
+                int n = Prefs.dockTiles(c) + 1;
+                if (n > Prefs.DOCK_TILES_MAX) n = Prefs.DOCK_TILES_MIN;
+                Prefs.setDockTiles(c, n);
+                dockSize.setValue(String.valueOf(n));
                 host.rebuildGrid();
             }
         });
-        dockSize.setHelp(c.getString(R.string.opt_dock_size_help));
+        dockSize.setHelp(c.getString(R.string.opt_dock_tiles_help));
 
         final Panel.Row hidden = p.addRow(c.getString(R.string.set_hidden),
                 String.valueOf(Prefs.hiddenCount(c)), null).opens();
@@ -313,12 +313,6 @@ public final class SettingsPanel {
             }
         });
         greet.setHelp(c.getString(R.string.opt_greeting_help));
-        if (Prefs.shortcutsPlace(c) == Prefs.SHORTCUTS_BAR && !Prefs.simpleMode(c)) {
-            // The bar takes the corner, so there is nothing for this switch to turn on.
-            greet.setValue(c.getString(R.string.opt_greeting_bar));
-            greet.setValueColor(0xFF7F8FA0);
-            greet.cell.setEnabled(false);
-        }
 
         final Panel.Row date = p.addRow(c.getString(R.string.opt_date), dateLabel(c), null);
         date.cell.setOnClickListener(new View.OnClickListener() {
@@ -637,6 +631,20 @@ public final class SettingsPanel {
                             good = false;
                         }
                     }
+                    if (on && ids.get(i).equals(WeatherService.ID)) {
+                        WeatherService.State ws = WeatherService.current(c);
+                        if (WeatherService.busy()) {
+                            v = c.getString(R.string.weather_loading);
+                        } else if (ws.valid) {
+                            String cond = c.getString(WeatherService.conditionLabelRes(ws.weatherCode));
+                            String deg = WeatherService.tempLabel(ws.tempC);
+                            v = ws.city.isEmpty() ? (cond + " \u2022 " + deg)
+                                    : (ws.city + " \u2022 " + deg);
+                        } else if (!WeatherService.lastError().isEmpty()) {
+                            v = c.getString(R.string.weather_failed);
+                            good = false;
+                        }
+                    }
                     rows.get(i).setValue(v);
                     rows.get(i).setValueColor(good ? IN_USE : 0xFF8FA3B8);
                 }
@@ -739,6 +747,51 @@ public final class SettingsPanel {
             }
         });
 
+        p.addHeader(c.getString(R.string.bg_animated));
+        final Panel.Row[] wlocRow = new Panel.Row[1];
+        for (int i = 0; i < Backgrounds.ANIMATED_IDS.length; i++) {
+            final String animId = Backgrounds.ANIMATED_IDS[i];
+            final Panel.Row r = p.addRow(Backgrounds.animatedName(c, animId), "", null);
+            android.graphics.drawable.GradientDrawable sw = Backgrounds.animatedSwatch(animId);
+            sw.setCornerRadius(AppModel.dp(c, 5));
+            sw.setStroke(AppModel.dp(c, 1), 0x59FFFFFF);
+            r.setSwatch(sw);
+            r.setHelp(c.getString(R.string.bg_anim_weather_help));
+            r.cell.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    Backgrounds.choose(c, animId);
+                    WeatherService.refresh(c, true, new Runnable() {
+                        public void run() {
+                            mark.run();
+                            host.rebuildGrid();
+                            changed.run();
+                        }
+                    });
+                    mark.run();
+                    host.rebuildGrid();
+                    changed.run();
+                    // Nothing to show the weather for yet: ask for the place right away.
+                    if (!WeatherService.located(c)) {
+                        host.showPanel(buildWeatherLocation(c, host, wlocRow[0], mark, changed));
+                    }
+                }
+            });
+            rows.add(r);
+            ids.add(animId);
+        }
+        mark.run();
+
+        final Panel.Row wloc = p.addRow(c.getString(R.string.weather_location),
+                weatherSummary(c), null).opens();
+        wloc.setValueColor(0xFF8FA3B8);
+        wloc.setHelp(c.getString(R.string.weather_location_help));
+        wlocRow[0] = wloc;
+        wloc.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(buildWeatherLocation(c, host, wloc, mark, changed));
+            }
+        });
+
         p.addRow(c.getString(R.string.set_back), "", new Runnable() {
             public void run() { host.closePanel(); }
         });
@@ -762,6 +815,138 @@ public final class SettingsPanel {
         d.setCornerRadius(AppModel.dp(c, 5));
         d.setStroke(AppModel.dp(c, 1), 0x59FFFFFF);
         return d;
+    }
+
+    // ---------------------------------------------------------------- weather location
+
+    private static String weatherSummary(Context c) {
+        if (Prefs.weatherAuto(c)) {
+            WeatherService.State ws = WeatherService.current(c);
+            return ws.valid && !ws.city.isEmpty()
+                    ? c.getString(R.string.weather_auto_city, ws.city)
+                    : c.getString(R.string.weather_auto_on);
+        }
+        String city = Prefs.weatherCity(c);
+        return city.isEmpty() ? c.getString(R.string.weather_none) : city;
+    }
+
+    private static View buildWeatherLocation(final Context c, final Host host,
+            final Panel.Row parentSummary, final Runnable markBg, final Runnable changed) {
+        final Panel p = new Panel(c, c.getString(R.string.weather_location), null, Panel.SHEET);
+        p.addSectionHelp(c.getString(R.string.weather_location_help));
+
+        final Panel.Row[] status = new Panel.Row[1];
+        final Runnable updateStatus = new Runnable() {
+            public void run() {
+                WeatherService.State ws = WeatherService.current(c);
+                boolean good = false;
+                String v;
+                if (!WeatherService.located(c)) {
+                    v = c.getString(R.string.weather_none);
+                } else if (WeatherService.busy()) {
+                    v = c.getString(R.string.weather_loading);
+                } else if (ws.valid) {
+                    String cond = c.getString(WeatherService.conditionLabelRes(ws.weatherCode));
+                    v = (ws.city.isEmpty() ? "" : ws.city + " \u2022 ")
+                            + cond + " \u2022 " + WeatherService.tempLabel(ws.tempC);
+                    good = true;
+                } else if (!WeatherService.lastError().isEmpty()) {
+                    v = c.getString(R.string.weather_failed);
+                } else {
+                    v = "";
+                }
+                if (status[0] == null) return;
+                status[0].setValue(v);
+                status[0].setValueColor(good ? IN_USE : 0xFF8FA3B8);
+                if (parentSummary != null) parentSummary.setValue(weatherSummary(c));
+                markBg.run();
+                changed.run();
+            }
+        };
+        // Fetch for the place as it is now set, and repaint the home screen: at once, so a
+        // place that was removed goes, and again when the answer is in.
+        final Runnable fetch = new Runnable() {
+            public void run() {
+                WeatherService.refresh(c, true, new Runnable() {
+                    public void run() {
+                        updateStatus.run();
+                        host.rebuildGrid();
+                    }
+                });
+                updateStatus.run();
+                host.rebuildGrid();
+            }
+        };
+
+        final Panel.Row city = p.addRow(c.getString(R.string.weather_city),
+                Prefs.weatherCity(c).isEmpty()
+                        ? c.getString(R.string.weather_none) : Prefs.weatherCity(c),
+                null).opens();
+        city.setValueColor(0xFF8FA3B8);
+        city.setHelp(c.getString(R.string.weather_city_help));
+        city.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(buildWeatherCity(c, host, new Runnable() {
+                    public void run() {
+                        String val = Prefs.weatherCity(c);
+                        city.setValue(val.isEmpty() ? c.getString(R.string.weather_none) : val);
+                        fetch.run();
+                    }
+                }));
+            }
+        });
+
+        final Panel.Row auto = p.addRow(c.getString(R.string.weather_auto),
+                c.getString(Prefs.weatherAuto(c) ? R.string.v_on : R.string.v_off), null)
+                .asSwitch();
+        auto.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean next = !Prefs.weatherAuto(c);
+                Prefs.setWeatherAuto(c, next);
+                auto.setValue(c.getString(next ? R.string.v_on : R.string.v_off));
+                fetch.run();
+            }
+        });
+        auto.setHelp(c.getString(R.string.weather_auto_help));
+
+        status[0] = p.addRow(c.getString(R.string.weather_status), "", null);
+        status[0].setHelp(c.getString(R.string.weather_status_help));
+        status[0].cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { fetch.run(); }
+        });
+
+        updateStatus.run();
+
+        p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            public void run() { host.closePanel(); }
+        });
+        return p.root;
+    }
+
+    private static View buildWeatherCity(final Context c, final Host host, final Runnable onSaved) {
+        final Panel p = new Panel(c, c.getString(R.string.weather_city), null, Panel.SHEET);
+        p.addSectionHelp(c.getString(R.string.weather_city_help));
+        final android.widget.EditText field =
+                p.addField(Prefs.weatherCity(c), c.getString(R.string.weather_city_hint));
+
+        p.addRow(c.getString(R.string.weather_city_save), "", new Runnable() {
+            public void run() {
+                Prefs.setWeatherCity(c, field.getText().toString().trim());
+                host.closePanel();
+                onSaved.run();
+            }
+        });
+        p.addRow(c.getString(R.string.weather_city_clear), "", new Runnable() {
+            public void run() {
+                Prefs.setWeatherCity(c, "");
+                host.closePanel();
+                onSaved.run();
+            }
+        });
+        p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            public void run() { host.closePanel(); }
+        });
+        return p.root;
     }
 
     // ---------------------------------------------------------------- language

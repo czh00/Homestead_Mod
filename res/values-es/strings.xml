@@ -46,8 +46,7 @@
     <string name="home_greet_evening">Buenas noches</string>
     <string name="lang_tv">Idioma del televisor</string>
     <string name="opt_greeting">Saludo</string>
-    <string name="opt_greeting_help">«Buenos días», «Buenas tardes» o «Buenas noches» en la esquina superior izquierda. No se muestra mientras la barra de accesos directos está activada.</string>
-    <string name="opt_greeting_bar">no disponible con la barra de accesos directos</string>
+    <string name="opt_greeting_help">«Buenos días», «Buenas tardes» o «Buenas noches» en la esquina superior izquierda. Con la barra superior, aparece debajo del reloj.</string>
     <string name="opt_date">Fecha</string>
     <string name="opt_date_help">Bajo el saludo o junto al reloj cuando la barra de accesos directos está activada. Ambos formatos siguen el idioma del televisor.</string>
     <string name="set_firetv_help">Las pantallas de ajustes de Amazon que se abren desde aquí, como red, Bluetooth y aplicaciones, su menú completo de ajustes y los accesos directos a ajustes para la pantalla de inicio.</string>
@@ -61,12 +60,8 @@
     <string name="opt_design_help">Clásico: las secciones, cada una bajo su encabezado. Dock: las primeras apps para TV, en su orden de clasificación, en una franja al pie de la primera pantalla, con un resplandor del color de la app seleccionada. El resto aparece en una cuadrícula debajo, según Orden de las filas, y el reloj y Ajustes en una barra superior.</string>
     <string name="opt_design_classic">Clásico</string>
     <string name="opt_design_dock">Dock</string>
-    <string name="opt_dock_size">Tamaño del dock</string>
-    <string name="opt_dock_size_help">El tamaño de los mosaicos del dock. Cuanto mayores sean, menos cabrán.</string>
-    <string name="opt_dock_s">Pequeño</string>
-    <string name="opt_dock_m">Mediano</string>
-    <string name="opt_dock_l">Grande</string>
-    <string name="opt_dock_xl">Muy grande</string>
+    <string name="opt_dock_tiles">Mosaicos en el dock</string>
+    <string name="opt_dock_tiles_help">Cuántos mosaicos caben en el dock, de 2 a 8. Cuantos menos haya, más grandes serán.</string>
     <string name="set_title">Ajustes</string>
     <string name="set_home">Pantalla de inicio</string>
     <string name="set_bg">Fondo</string>
@@ -780,7 +775,7 @@
     <string name="db_channels_t">Fire TV Channels</string>
     <string name="db_channels_n">La fila de canales gratuitos con anuncios y la entrada En directo.</string>
     <string name="db_livetab_t">Pestaña En directo y guía</string>
-    <string name="db_livetab_n">La pestaña En directo, la guía de canales y el reproductor de TV en directo. Desactivarlo elimina los tres y también el mosaico TV en directo de Homestead.</string>
+    <string name="db_livetab_n">La pestaña En directo, la guía de canales y el reproductor de TV en directo. Desactivarlo elimina los tres y también el mosaico TV en directo de Homestead. En algunos televisores las entradas HDMI también lo necesitan: sin él muestran una pantalla negra.</string>
     <string name="db_matter_t">Centro de hogar inteligente Matter</string>
     <string name="db_matter_n">Permite que el televisor actúe como controlador de hogar inteligente Matter.</string>
     <string name="db_ffsprov_t">Aprovisionamiento de Frustration-Free Setup</string>
@@ -902,4 +897,41 @@
     <string name="set_apps_one">Apps en una sola fila</string>
     <string name="set_apps_one_help">Las apps para TV y las demás aparecen juntas en una cuadrícula, ordenadas como una sola lista. Las demás apps usan mosaicos anchos creados a partir de sus iconos.</string>
     <string name="ro_in_apps">en Apps</string>
+
+    <!-- Renombrar entradas de vídeo -->
+    <string name="tm_rename">Renombrar</string>
+    <string name="tm_rename_help">Dale a esta entrada de vídeo un nombre propio (por ejemplo, PlayStation, TV Box o PC).</string>
+    <string name="tm_rename_hint">Nombre personalizado (p. ej., PlayStation)</string>
+    <string name="tm_rename_save">Guardar nombre</string>
+    <string name="tm_rename_reset">Volver al nombre original</string>
+    <string name="tm_rename_presets">Nombres rápidos</string>
+    <string name="tm_preset_tvbox">TV Box</string>
+    <string name="tm_preset_soundbar">Barra de sonido</string>
+
+    <!-- Fondo del tiempo en directo -->
+    <string name="bg_animated">Animados</string>
+    <string name="bg_anim_weather">Tiempo en directo</string>
+    <string name="bg_anim_weather_help">Un paisaje que sigue el tiempo que hace fuera: día o noche, lluvia, nieve, niebla y tormentas. El tiempo viene de Open-Meteo, para el lugar indicado en Ubicación del tiempo.</string>
+    <string name="weather_location">Ubicación del tiempo</string>
+    <string name="weather_location_help">El lugar que muestra Tiempo en directo. No se consulta nada hasta que escribas una ciudad o actives la ubicación automática.</string>
+    <string name="weather_status">Tiempo actual</string>
+    <string name="weather_status_help">Selecciona para volver a consultar el tiempo ahora.</string>
+    <string name="weather_city">Ciudad</string>
+    <string name="weather_city_help">La ciudad cuyo tiempo se muestra. Su nombre se envía a Open-Meteo para encontrarla.</string>
+    <string name="weather_auto">Ubicación automática</string>
+    <string name="weather_auto_help">Desactivada hasta que la actives. Activada, Homestead pregunta a geojs.io en qué localidad está tu dirección de Internet, y usa la ciudad de arriba solo si eso falla.</string>
+    <string name="weather_auto_on">automática</string>
+    <string name="weather_auto_city">auto (%1$s)</string>
+    <string name="weather_city_hint">Nombre de la ciudad (por ejemplo, Sevilla)</string>
+    <string name="weather_city_save">Guardar ciudad</string>
+    <string name="weather_city_clear">Borrar</string>
+    <string name="weather_none">sin definir</string>
+    <string name="weather_loading">actualizando\u2026</string>
+    <string name="weather_failed">no disponible</string>
+    <string name="weather_cond_clear">Despejado</string>
+    <string name="weather_cond_cloudy">Nublado</string>
+    <string name="weather_cond_fog">Niebla</string>
+    <string name="weather_cond_rain">Lluvia</string>
+    <string name="weather_cond_snow">Nieve</string>
+    <string name="weather_cond_storm">Tormenta</string>
 </resources>

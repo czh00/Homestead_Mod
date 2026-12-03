@@ -51,8 +51,7 @@
   <string name="lang_tv">TV language</string>
   <!-- Home screen options -->
   <string name="opt_greeting">Greeting</string>
-  <string name="opt_greeting_help">\"Good morning\", \"Good afternoon\" or \"Good evening\" at the top left. Not shown while the shortcuts bar is on.</string>
-  <string name="opt_greeting_bar">not with the shortcuts bar</string>
+  <string name="opt_greeting_help">\"Good morning\", \"Good afternoon\" or \"Good evening\" at the top left. With the top bar, it sits under the clock.</string>
   <string name="opt_date">Date</string>
   <string name="opt_date_help">Under the greeting, or next to the clock when the shortcuts bar is on. Both formats follow the TV\'s language.</string>
   <string name="set_firetv_help">Amazon\'s settings screens that open from here, such as network, Bluetooth and applications, its full settings menu, and settings shortcuts for the home screen.</string>
@@ -71,12 +70,8 @@
   <string name="opt_design_help">Classic: the sections, each under its heading. Dock: the first of your TV apps, in their sort order, on a band at the bottom of the first screen, with a glow in the selected app\'s colour, everything else in one grid below in the order set under Row order, and the clock and Settings in a bar at the top.</string>
   <string name="opt_design_classic">Classic</string>
   <string name="opt_design_dock">Dock</string>
-  <string name="opt_dock_size">Dock size</string>
-  <string name="opt_dock_size_help">How big the tiles in the dock are. Fewer fit at the larger sizes.</string>
-  <string name="opt_dock_s">Small</string>
-  <string name="opt_dock_m">Medium</string>
-  <string name="opt_dock_l">Large</string>
-  <string name="opt_dock_xl">Extra large</string>
+  <string name="opt_dock_tiles">Tiles in the dock</string>
+  <string name="opt_dock_tiles_help">How many tiles the dock holds, from 2 to 8. Fewer tiles are bigger.</string>
 
   <!-- Settings -->
   <string name="set_title">Settings</string>
@@ -815,7 +810,7 @@
   <string name="db_channels_t">Fire TV Channels</string>
   <string name="db_channels_n">The free ad-supported channels row and the Live input.</string>
   <string name="db_livetab_t">Live tab and guide</string>
-  <string name="db_livetab_n">The Live tab, the channel guide and the Live TV player. Switching it off removes all three, and Homestead\'s Live TV tile with them.</string>
+  <string name="db_livetab_n">The Live tab, the channel guide and the Live TV player. Switching it off removes all three, and Homestead\'s Live TV tile with them. On some TVs the HDMI inputs need it too: without it they show a black screen.</string>
   <string name="db_matter_t">Matter smart-home hub</string>
   <string name="db_matter_n">Lets the TV act as a Matter smart-home controller.</string>
   <string name="db_ffsprov_t">Frustration-Free Setup provisioning</string>
@@ -963,4 +958,41 @@
   <string name="rename_reset_help">Restore the original HDMI port name.</string>
   <string name="rename_saved_toast">Renamed to %1$s</string>
   <string name="rename_reset_toast">Restored to %1$s</string>
+
+  <!-- Rename video inputs -->
+  <string name="tm_rename">Rename</string>
+  <string name="tm_rename_help">Give this video input a custom name (such as PlayStation, TV Box, or PC).</string>
+  <string name="tm_rename_hint">Custom name (e.g. PlayStation)</string>
+  <string name="tm_rename_save">Save name</string>
+  <string name="tm_rename_reset">Back to the original name</string>
+  <string name="tm_rename_presets">Quick names</string>
+  <string name="tm_preset_tvbox">TV Box</string>
+  <string name="tm_preset_soundbar">Soundbar</string>
+
+  <!-- Live weather background -->
+  <string name="bg_animated">Animated</string>
+  <string name="bg_anim_weather">Live weather</string>
+  <string name="bg_anim_weather_help">A landscape that follows the weather outside: day or night, rain, snow, fog and storms. The weather comes from Open-Meteo, for the place set under Weather location.</string>
+  <string name="weather_location">Weather location</string>
+  <string name="weather_location_help">The place Live weather shows. Nothing is looked up until you type a city or turn automatic location on.</string>
+  <string name="weather_status">Current weather</string>
+  <string name="weather_status_help">Select to fetch the weather again now.</string>
+  <string name="weather_city">City</string>
+  <string name="weather_city_help">The city whose weather is shown. Its name is sent to Open-Meteo to find it.</string>
+  <string name="weather_auto">Automatic location</string>
+  <string name="weather_auto_help">Off unless you turn it on. When on, Homestead asks geojs.io which town your internet address is in, and uses the city above only if that fails.</string>
+  <string name="weather_auto_on">automatic</string>
+  <string name="weather_auto_city">auto (%1$s)</string>
+  <string name="weather_city_hint">City name (for example Chicago)</string>
+  <string name="weather_city_save">Save city</string>
+  <string name="weather_city_clear">Clear</string>
+  <string name="weather_none">not set</string>
+  <string name="weather_loading">updating\u2026</string>
+  <string name="weather_failed">unavailable</string>
+  <string name="weather_cond_clear">Clear</string>
+  <string name="weather_cond_cloudy">Cloudy</string>
+  <string name="weather_cond_fog">Fog</string>
+  <string name="weather_cond_rain">Rain</string>
+  <string name="weather_cond_snow">Snow</string>
+  <string name="weather_cond_storm">Storm</string>
 </resources>

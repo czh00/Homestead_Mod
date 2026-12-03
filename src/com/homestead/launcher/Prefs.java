@@ -41,6 +41,8 @@ public final class Prefs {
     private static final String K_BACKGROUND = "background";
     private static final String K_BACKGROUND_ID = "background_id";
     private static final String K_BING_MARKET = "bing_market";
+    private static final String K_WEATHER_AUTO = "weather_auto";
+    private static final String K_WEATHER_CITY = "weather_city";
     private static final String K_PHOTO_DIM = "photo_dim";
     private static final String K_SHARED_PHOTO = "shared_photo_adopted";
     private static final String K_ADB = "adb_enabled";
@@ -483,15 +485,25 @@ public final class Prefs {
     public static final int DESIGN_DOCK = 1;
     public static int design(Context c) { return sp(c).getInt("home_design", DESIGN_CLASSIC); }
     public static void setDesign(Context c, int v) { sp(c).edit().putInt("home_design", v).apply(); }
-    /** The dock layout is what the home screen draws: Dock chosen, and not Simple mode. */
-    public static boolean dockLayout(Context c) { return design(c) == DESIGN_DOCK && !simpleMode(c); }
+    /** The dock layout is what the home screen draws: Dock chosen, with or without Simple mode. */
+    public static boolean dockLayout(Context c) { return design(c) == DESIGN_DOCK; }
 
-    /** The dock's tile size, 0 (small) to 3 (extra large); medium by default. */
-    public static int dockSize(Context c) {
-        int n = sp(c).getInt("dock_size", 1);
-        return (n < 0 || n > 3) ? 1 : n;
+    public static final int DOCK_TILES_MIN = 2, DOCK_TILES_MAX = 8;
+
+    /**
+     * How many tiles the dock holds, 2 to 8; 4 by default. Until 2.10 this was a size, small
+     * to extra large, which held 5, 4, 3 and 2 tiles: a size chosen then becomes that number.
+     */
+    public static int dockTiles(Context c) {
+        SharedPreferences p = sp(c);
+        int n = p.getInt("dock_tiles", 0);
+        if (n == 0) {
+            int size = p.getInt("dock_size", 1);
+            n = (size < 0 || size > 3) ? 4 : 5 - size;
+        }
+        return n < DOCK_TILES_MIN ? DOCK_TILES_MIN : n > DOCK_TILES_MAX ? DOCK_TILES_MAX : n;
     }
-    public static void setDockSize(Context c, int v) { sp(c).edit().putInt("dock_size", v).apply(); }
+    public static void setDockTiles(Context c, int v) { sp(c).edit().putInt("dock_tiles", v).apply(); }
 
     /**
      * The Fire TV settings shortcuts: off, a row on the home screen (placed among the other
@@ -671,5 +683,38 @@ public final class Prefs {
         } else {
             sp(c).edit().putString(P_INPUT_LABEL + inputId, label.trim()).apply();
         }
+    }
+
+    // ------------------------------------------------------------ custom input names
+
+    private static final String INPUT_NAMES_FILE = "input_names";
+
+    public static String inputName(Context c, String key) {
+        if (key == null) return "";
+        return c.getSharedPreferences(INPUT_NAMES_FILE, Context.MODE_PRIVATE).getString(key, "");
+    }
+
+    public static void setInputName(Context c, String key, String name) {
+        if (key == null) return;
+        SharedPreferences.Editor e =
+                c.getSharedPreferences(INPUT_NAMES_FILE, Context.MODE_PRIVATE).edit();
+        String v = name == null ? "" : name.trim();
+        if (v.isEmpty()) e.remove(key);
+        else e.putString(key, v);
+        e.apply();
+    }
+
+    // ---------------------------------------------------------------- weather
+
+    /** Estimate the place from the internet address. Off until the user turns it on. */
+    public static boolean weatherAuto(Context c) { return sp(c).getBoolean(K_WEATHER_AUTO, false); }
+    public static void setWeatherAuto(Context c, boolean v) {
+        sp(c).edit().putBoolean(K_WEATHER_AUTO, v).apply();
+    }
+
+    /** The city typed for Live weather; empty when none. */
+    public static String weatherCity(Context c) { return sp(c).getString(K_WEATHER_CITY, ""); }
+    public static void setWeatherCity(Context c, String v) {
+        sp(c).edit().putString(K_WEATHER_CITY, v == null ? "" : v.trim()).apply();
     }
 }

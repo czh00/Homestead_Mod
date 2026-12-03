@@ -22,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -46,11 +47,11 @@ public class Panel {
 
     public static final int FULL = 0, SHEET = 1;
 
-    private static final int NAVY = 0xFF0B1F38, SHEET_BG = 0xFF0E2542;
-    private static final int TEXT = 0xFFEAF0F7, SUB = 0xFFA9BACC, MUTE = 0xFF7C8FA4;
-    private static final int HEAD = 0xFF7FA8D8, ROW_BG = 0x10FFFFFF, PANE_BG = 0x12FFFFFF;
-    private static final int FOCUS_BG = 0xFFE8EEF6, FOCUS_TEXT = 0xFF0B1F38;
-    private static final int DEFAULT_VALUE = 0xFFA7D28F;
+    private static final int NAVY = 0xFF090D16, SHEET_BG = 0xE00E1420;
+    private static final int TEXT = 0xFFF0F4FA, SUB = 0xFFA4B3C6, MUTE = 0xFF77899E;
+    private static final int HEAD = 0xFF8BB4E6, ROW_BG = 0x16FFFFFF, PANE_BG = 0x14FFFFFF;
+    private static final int FOCUS_BG = 0xFFF4F7FC, FOCUS_TEXT = 0xFF0B111D;
+    private static final int DEFAULT_VALUE = 0xFF2EE6A6;
     /** The outline of a row picked up to be moved. */
     private static final int LIFT = 0xFF2E7BD6;
 
@@ -106,10 +107,13 @@ public class Panel {
         sv.setVerticalScrollBarEnabled(false);
         sv.setFillViewport(true);
         sv.setClipToPadding(false);
-        // Room for the focused row's lift, top and bottom.
-        sv.setPadding(dp(6), dp(6), dp(6), dp(12));
+        sv.setClipChildren(false);
+        // Room for the focused card's zoom and lift on all sides.
+        sv.setPadding(dp(12), dp(10), dp(12), dp(14));
         column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
+        column.setClipChildren(false);
+        column.setClipToPadding(false);
         sv.addView(column, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         list.addView(sv, new LinearLayout.LayoutParams(
@@ -146,7 +150,8 @@ public class Panel {
             sheet.setPadding(dp(28), dp(32), dp(28), dp(22));
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(SHEET_BG);
-            float r = dp(22);
+            bg.setStroke(Math.max(1, dp(1)), 0x22FFFFFF);
+            float r = dp(24);
             bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
             sheet.setBackground(bg);
             sheet.setElevation(dp(16));
@@ -188,6 +193,7 @@ public class Panel {
             pane.setPadding(dp(28), dp(28), dp(28), dp(24));
             GradientDrawable pbg = new GradientDrawable();
             pbg.setColor(PANE_BG);
+            pbg.setStroke(Math.max(1, dp(1)), 0x1CFFFFFF);
             pbg.setCornerRadius(dp(18));
             pane.setBackground(pbg);
             pane.addView(helpTitle, lp(0, dp(10)));
@@ -285,6 +291,53 @@ public class Panel {
         return n;
     }
 
+    /** A focusable text field styled to match the panel rows. */
+    public EditText addField(String initial, String hint) {
+        EditText e = new EditText(ctx);
+        e.setText(initial == null ? "" : initial);
+        e.setHint(hint);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(MUTE);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        e.setSingleLine(true);
+        e.setFocusable(true);
+        e.setFocusableInTouchMode(true);
+        e.setPadding(dp(16), dp(12), dp(16), dp(12));
+        final GradientDrawable bg = new GradientDrawable();
+        bg.setColor(ROW_BG);
+        bg.setCornerRadius(dp(10));
+        bg.setStroke(dp(1), 0x33FFFFFF);
+        e.setBackground(bg);
+        // A field has no row highlight, so its rim shows where the focus is.
+        e.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean has) {
+                bg.setStroke(dp(has ? 2 : 1), has ? FOCUS_BG : 0x33FFFFFF);
+            }
+        });
+        // Up and Down are for the rows around the field, not for its one line of text: left
+        // to the field, Down on a Fire TV remote never got out of it.
+        final EditText field = e;
+        e.setOnKeyListener(new View.OnKeyListener() {
+            public boolean onKey(View v, int code, android.view.KeyEvent ev) {
+                if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                        && code != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+                if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    int at = column.indexOfChild(field);
+                    int step = code == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                    for (int i = at + step; i >= 0 && i < column.getChildCount(); i += step) {
+                        View next = column.getChildAt(i);
+                        if (next.getVisibility() == View.VISIBLE && next.isFocusable()
+                                && next.isEnabled() && next.requestFocus()) break;
+                    }
+                }
+                return true;
+            }
+        });
+        column.addView(e, lp(dp(2), dp(10)));
+        lastRow = null;
+        return e;
+    }
+
     /** Explains every row of the current section that has no explanation of its own. */
     public void addSectionHelp(String text) {
         section.help = text;
@@ -352,7 +405,9 @@ public class Panel {
             public void onFocusChange(View view, boolean has) {
                 row.focused = has;
                 row.paint();
-                view.setTranslationZ(has ? dp(6) : 0f);
+                view.setTranslationZ(has ? dp(8) : 0f);
+                view.animate().scaleX(has ? 1.02f : 1f).scaleY(has ? 1.02f : 1f)
+                        .setDuration(110).start();
                 if (has) { focused = row; showHelp(row); }
             }
         });
@@ -363,7 +418,7 @@ public class Panel {
         }
         row.paint();
 
-        column.addView(cell, lp(0, dp(6)));
+        column.addView(cell, lp(0, dp(8)));
         lastRow = row;
         return row;
     }
@@ -673,9 +728,10 @@ public class Panel {
             }
             boolean enabled = cell.isEnabled();
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(panel.dp(12));
+            bg.setCornerRadius(panel.dp(14));
             bg.setColor(focused ? FOCUS_BG : ROW_BG);
             if (lifted) bg.setStroke(panel.dp(3), LIFT);
+            else if (!focused) bg.setStroke(Math.max(1, panel.dp(1)), 0x1EFFFFFF);
             cell.setBackground(bg);
 
             label.setTextColor(focused ? FOCUS_TEXT : TEXT);
@@ -685,11 +741,16 @@ public class Panel {
             value.setTextColor(vc);
 
             String v = value.getText().toString();
-            boolean sw = isSwitch && (v.equalsIgnoreCase("on") || v.equalsIgnoreCase("off"));
+            // The value is the word for on or off in the language in use.
+            boolean isOnVal = v.equalsIgnoreCase("on")
+                    || v.equalsIgnoreCase(panel.ctx.getString(R.string.v_on));
+            boolean isOffVal = v.equalsIgnoreCase("off")
+                    || v.equalsIgnoreCase(panel.ctx.getString(R.string.v_off));
+            boolean sw = isSwitch && (isOnVal || isOffVal);
             value.setVisibility(sw || v.length() == 0 ? View.GONE : View.VISIBLE);
             toggle.setVisibility(sw ? View.VISIBLE : View.GONE);
             if (sw) {
-                toggle.on = v.equalsIgnoreCase("on");
+                toggle.on = isOnVal;
                 toggle.light = focused;
                 toggle.color = valueColor;
                 toggle.invalidate();

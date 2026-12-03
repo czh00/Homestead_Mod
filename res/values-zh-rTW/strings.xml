@@ -51,8 +51,7 @@
   <string name="lang_tv">電視語言</string>
   <!-- Home screen options -->
   <string name="opt_greeting">問候語</string>
-  <string name="opt_greeting_help">左上角顯示「早安」、「午安」或「晚安」。啟用捷徑列時不顯示。</string>
-  <string name="opt_greeting_bar">不與捷徑列同時顯示</string>
+  <string name="opt_greeting_help">左上角顯示「早安」、「午安」或「晚安」。顯示頂部列時，會顯示在時鐘下方。</string>
   <string name="opt_date">日期</string>
   <string name="opt_date_help">位於問候語下方，或於啟用捷徑列時顯示在時鐘旁。兩種格式皆依循電視語言。</string>
   <string name="set_firetv_help">從此處開啟的 Amazon 設定畫面，例如網路、藍牙與應用程式、完整的設定選單，以及首頁螢幕的設定捷徑。</string>
@@ -66,12 +65,8 @@
   <string name="opt_design_help">經典模式：各區塊排列於各自標題下方。快捷列（Dock）：排序最前方的電視應用程式排列於首頁底部的快捷列上，並帶有所選應用程式顏色的光暈，其餘內容依「列順序」設定排列於下方的單一格線中，頂部列則顯示時鐘與設定。</string>
   <string name="opt_design_classic">經典</string>
   <string name="opt_design_dock">快捷列</string>
-  <string name="opt_dock_size">快捷列大小</string>
-  <string name="opt_dock_size_help">快捷列中圖塊的大小。尺寸越大，可容納的圖塊數量越少。</string>
-  <string name="opt_dock_s">小</string>
-  <string name="opt_dock_m">中</string>
-  <string name="opt_dock_l">大</string>
-  <string name="opt_dock_xl">特大</string>
+  <string name="opt_dock_tiles">快捷列圖塊數</string>
+  <string name="opt_dock_tiles_help">快捷列可容納的圖塊數量，2 到 8 個。數量越少，圖塊越大。</string>
 
   <!-- Settings -->
   <string name="set_title">設定</string>
@@ -809,7 +804,7 @@
   <string name="db_channels_t">Fire TV 頻道</string>
   <string name="db_channels_n">免費附帶廣告的頻道列與即時輸入訊號源。</string>
   <string name="db_livetab_t">「即時」分頁與電視節目表</string>
-  <string name="db_livetab_n">「即時」分頁、頻道指南與即時電視播放器。關閉它將同時移除此三項功能，Homestead 的「實況電視」圖塊亦會隨之移除。</string>
+  <string name="db_livetab_n">「即時」分頁、頻道指南與即時電視播放器。關閉它將同時移除此三項功能，Homestead 的「實況電視」圖塊亦會隨之移除。在部分電視上，HDMI 輸入也需要它：關閉後會顯示黑畫面。</string>
   <string name="db_matter_t">Matter 智慧家庭中心</string>
   <string name="db_matter_n">讓電視作為 Matter 智慧家庭控制器運作。</string>
   <string name="db_ffsprov_t">無障礙簡易設定配置佈署</string>
@@ -957,4 +952,41 @@
   <string name="rename_reset_help">還原為電視原始的 HDMI 連接埠名稱。</string>
   <string name="rename_saved_toast">已更名為 %1$s</string>
   <string name="rename_reset_toast">已還原為 %1$s</string>
+
+  <!-- 重新命名視訊輸入 -->
+  <string name="tm_rename">重新命名</string>
+  <string name="tm_rename_help">為此視訊輸入設定自訂名稱（例如 PlayStation、電視盒或 PC）。</string>
+  <string name="tm_rename_hint">自訂名稱（例如 PlayStation）</string>
+  <string name="tm_rename_save">儲存名稱</string>
+  <string name="tm_rename_reset">還原原始名稱</string>
+  <string name="tm_rename_presets">快速名稱</string>
+  <string name="tm_preset_tvbox">電視盒</string>
+  <string name="tm_preset_soundbar">聲霸</string>
+
+  <!-- 即時天氣背景 -->
+  <string name="bg_animated">動態</string>
+  <string name="bg_anim_weather">即時天氣</string>
+  <string name="bg_anim_weather_help">隨戶外天氣變化的風景：白天或夜晚、雨、雪、霧和雷雨。天氣資料來自 Open-Meteo，地點為「天氣地點」中設定的位置。</string>
+  <string name="weather_location">天氣地點</string>
+  <string name="weather_location_help">即時天氣顯示的地點。在您輸入城市或開啟自動定位之前，不會查詢任何資料。</string>
+  <string name="weather_status">目前天氣</string>
+  <string name="weather_status_help">選取即可立即重新取得天氣。</string>
+  <string name="weather_city">城市</string>
+  <string name="weather_city_help">顯示其天氣的城市。城市名稱會傳送至 Open-Meteo 以進行查詢。</string>
+  <string name="weather_auto">自動定位</string>
+  <string name="weather_auto_help">預設關閉，需由您開啟。開啟後，Homestead 會向 geojs.io 查詢您的網際網路位址所在的城鎮，只有在查詢失敗時才使用上方的城市。</string>
+  <string name="weather_auto_on">自動</string>
+  <string name="weather_auto_city">自動（%1$s）</string>
+  <string name="weather_city_hint">城市名稱（例如台北）</string>
+  <string name="weather_city_save">儲存城市</string>
+  <string name="weather_city_clear">清除</string>
+  <string name="weather_none">未設定</string>
+  <string name="weather_loading">更新中\u2026</string>
+  <string name="weather_failed">無法取得</string>
+  <string name="weather_cond_clear">晴朗</string>
+  <string name="weather_cond_cloudy">多雲</string>
+  <string name="weather_cond_fog">霧</string>
+  <string name="weather_cond_rain">雨</string>
+  <string name="weather_cond_snow">雪</string>
+  <string name="weather_cond_storm">雷雨</string>
 </resources>
