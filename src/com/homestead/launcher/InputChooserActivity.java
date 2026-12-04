@@ -58,9 +58,7 @@ public class InputChooserActivity extends Activity {
     }
 
     public static void open(Context c) {
-        Intent it = new Intent(c, InputChooserActivity.class);
-        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        c.startActivity(it);
+        RemoteActions.openHomesteadPanel(c, "inputs");
     }
 
     public static int extractPortNumber(String label, String inputId) {
@@ -169,24 +167,20 @@ public class InputChooserActivity extends Activity {
         c.startActivity(it);
     }
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        Lang.apply(this);
-
-        final Panel p = new Panel(this, getString(R.string.input_chooser_title),
-                getString(R.string.input_chooser_help), Panel.SHEET);
+    public static View buildPanel(final Context c, final Runnable onDismiss) {
+        final Panel p = new Panel(c, c.getString(R.string.input_chooser_title),
+                c.getString(R.string.input_chooser_help), Panel.SHEET);
 
         // Click outside on the dimmed area dismisses the sheet
         p.root.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                if (onDismiss != null) onDismiss.run();
             }
         });
 
         Panel.Row firstRow = null;
-        List<InputItem> items = getSortedInputs(this);
+        List<InputItem> items = getSortedInputs(c);
 
         boolean hasConnected = false;
         boolean hasDisconnected = false;
@@ -197,20 +191,20 @@ public class InputChooserActivity extends Activity {
 
         // Section 1: Connected Inputs (Priority on top, sorted by port number)
         if (hasConnected) {
-            p.addHeader(getString(R.string.input_sec_connected));
+            p.addHeader(c.getString(R.string.input_sec_connected));
             for (int i = 0; i < items.size(); i++) {
                 final InputItem it = items.get(i);
                 if (!it.connected) continue;
 
                 String status = (it.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY)
-                        ? getString(R.string.input_standby)
-                        : getString(R.string.input_connected);
+                        ? c.getString(R.string.input_standby)
+                        : c.getString(R.string.input_connected);
 
                 Panel.Row r = p.addRow(it.label, status, new Runnable() {
                     @Override
                     public void run() {
-                        switchToInput(InputChooserActivity.this, it.inputId, it.label);
-                        finish();
+                        switchToInput(c, it.inputId, it.label);
+                        if (onDismiss != null) onDismiss.run();
                     }
                 });
                 r.setValueColor(0xFFA7D28F);
@@ -219,19 +213,19 @@ public class InputChooserActivity extends Activity {
         }
 
         // Section 2: Other Inputs (Disconnected / No signal, sorted by port number)
-        if (hasDisconnected || AppModel.liveTvAvailable(this)) {
+        if (hasDisconnected || AppModel.liveTvAvailable(c)) {
             if (hasConnected) {
-                p.addHeader(getString(R.string.input_sec_other));
+                p.addHeader(c.getString(R.string.input_sec_other));
             }
             for (int i = 0; i < items.size(); i++) {
                 final InputItem it = items.get(i);
                 if (it.connected) continue;
 
-                Panel.Row r = p.addRow(it.label, getString(R.string.input_disconnected), new Runnable() {
+                Panel.Row r = p.addRow(it.label, c.getString(R.string.input_disconnected), new Runnable() {
                     @Override
                     public void run() {
-                        switchToInput(InputChooserActivity.this, it.inputId, it.label);
-                        finish();
+                        switchToInput(c, it.inputId, it.label);
+                        if (onDismiss != null) onDismiss.run();
                     }
                 });
                 r.setValueColor(0xFF6A7F94);
@@ -239,35 +233,33 @@ public class InputChooserActivity extends Activity {
             }
 
             // Live TV (Antenna / Cable tuner)
-            if (AppModel.liveTvAvailable(this)) {
-                Panel.Row r = p.addRow(getString(R.string.home_livetv), "", new Runnable() {
+            if (AppModel.liveTvAvailable(c)) {
+                Panel.Row r = p.addRow(c.getString(R.string.home_livetv), "", new Runnable() {
                     @Override
                     public void run() {
                         try {
                             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("livetv://showLiveTVButtonContent/"));
                             i.setComponent(new ComponentName(AppModel.LIVETV_PKG, AppModel.LIVETV_SVC));
-                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
-                            else startService(i);
+                            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+                            else c.startService(i);
                         } catch (Throwable t) {
-                            Toast.makeText(InputChooserActivity.this, R.string.home_livetv_failed, Toast.LENGTH_SHORT).show();
+                            Toast.makeText(c, R.string.home_livetv_failed, Toast.LENGTH_SHORT).show();
                         }
-                        finish();
+                        if (onDismiss != null) onDismiss.run();
                     }
                 });
-                r.setHelp(getString(R.string.home_sec_inputs));
+                r.setHelp(c.getString(R.string.home_sec_inputs));
                 if (firstRow == null) firstRow = r;
             }
         }
 
         // Close row
-        p.addRow(getString(R.string.set_close), "", new Runnable() {
+        p.addRow(c.getString(R.string.set_close), "", new Runnable() {
             @Override
             public void run() {
-                finish();
+                if (onDismiss != null) onDismiss.run();
             }
         });
-
-        setContentView(p.root);
 
         // Autofocus the first input row
         if (firstRow != null) {
@@ -279,6 +271,19 @@ public class InputChooserActivity extends Activity {
                 }
             });
         }
+        return p.root;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Lang.apply(this);
+        setContentView(buildPanel(this, new Runnable() {
+            @Override
+            public void run() {
+                finish();
+            }
+        }));
     }
 
     @Override

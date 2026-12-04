@@ -187,6 +187,13 @@ public final class OverlayPanelHost {
             return FireTvSettingsPanel.build(c, host);
         } else if ("setup".equals(panelType)) {
             return SetupPanel.build(c, host);
+        } else if ("inputs".equals(panelType)) {
+            return InputChooserActivity.buildPanel(c, new Runnable() {
+                @Override
+                public void run() {
+                    host.closePanel();
+                }
+            });
         }
         return SettingsPanel.build(c, host);
     }

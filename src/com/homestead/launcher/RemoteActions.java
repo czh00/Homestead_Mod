@@ -514,7 +514,7 @@ public final class RemoteActions {
             return;
         }
         if ("inputs".equals(action) || "input_picker".equals(action)) {
-            InputChooserActivity.open(c);
+            openHomesteadPanel(c, "inputs");
             return;
         }
         if ("cycle_inputs".equals(action)) {
@@ -1059,10 +1059,16 @@ public final class RemoteActions {
 
                 // 4. Last-resort fallback (Accessibility / overlay permission not active)
                 try {
-                    Intent it = new Intent(c, MainActivity.class);
-                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    it.putExtra("show_panel", panelType);
-                    c.startActivity(it);
+                    if ("inputs".equals(panelType)) {
+                        Intent it = new Intent(c, InputChooserActivity.class);
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        c.startActivity(it);
+                    } else {
+                        Intent it = new Intent(c, MainActivity.class);
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        it.putExtra("show_panel", panelType);
+                        c.startActivity(it);
+                    }
                 } catch (Throwable t) {
                     Log.w(TAG, "Failed to start MainActivity for panel " + panelType, t);
                 }
@@ -1088,6 +1094,10 @@ public final class RemoteActions {
             grid.showPanel(FireTvSettingsPanel.build(c, host));
         } else if ("setup".equals(panelType)) {
             grid.showPanel(SetupPanel.build(c, host));
+        } else if ("inputs".equals(panelType)) {
+            grid.showPanel(InputChooserActivity.buildPanel(c, new Runnable() {
+                public void run() { grid.closePanel(); }
+            }));
         }
     }
 

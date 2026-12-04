@@ -404,7 +404,7 @@ public class HomeGrid implements SettingsPanel.Host {
         weatherBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         weatherBadge.setMaxWidth(c.getResources().getDisplayMetrics().widthPixels * 45 / 100);
         TextFit.attach(weatherBadge, 10, 14, 1);
-        weatherBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
+        weatherBadge.setPadding(dp(12), dp(4), dp(12), dp(4));
         weatherBadge.setVisibility(View.GONE);
         GradientDrawable wbg = new GradientDrawable();
         wbg.setColor(0x780A101C);
@@ -555,6 +555,7 @@ public class HomeGrid implements SettingsPanel.Host {
         }
         // The ring and the outline are per look, so every cell is repainted.
         for (View cell : cellsByKey.values()) style(cell, cell == focusedCell);
+        alignTopBar();
     }
 
     /** Header and clock colour; on a photo, a soft shadow keeps them readable. */
@@ -886,7 +887,6 @@ public class HomeGrid implements SettingsPanel.Host {
         p.addHeader(ctx.getString(R.string.rename_sec_custom));
         p.addRow(ctx.getString(R.string.rename_enter_custom), current, new Runnable() {
             public void run() {
-                closePanel();
                 promptRenameDialog(it);
             }
         }).setHelp(ctx.getString(R.string.rename_enter_custom_help));
@@ -941,18 +941,45 @@ public class HomeGrid implements SettingsPanel.Host {
         if (it == null || it.inputId == null) return;
         final String orig = (it.defaultLabel != null && !it.defaultLabel.isEmpty()) ? it.defaultLabel : "HDMI";
         final String current = (it.label != null && !it.label.isEmpty()) ? it.label : orig;
-        Intent intent = new Intent(ctx, RenameDialogActivity.class);
-        intent.putExtra(RenameDialogActivity.EXTRA_INPUT_ID, it.inputId);
-        intent.putExtra(RenameDialogActivity.EXTRA_ORIG_NAME, orig);
-        intent.putExtra(RenameDialogActivity.EXTRA_CURRENT_NAME, current);
-        if (!(ctx instanceof Activity)) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        }
+
+        final Panel p = new Panel(ctx, ctx.getString(R.string.rename_input_title),
+                ctx.getString(R.string.rename_port_info, orig), Panel.SHEET);
+        final android.widget.EditText field = p.addField(current, orig);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        field.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                        || (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER
+                        && event.getAction() == android.view.KeyEvent.ACTION_DOWN)) {
+                    hideSoftInput(field);
+                    applyInputRename(it, field.getText().toString());
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        p.addRow(ctx.getString(R.string.rename_save), "", new Runnable() {
+            public void run() {
+                hideSoftInput(field);
+                applyInputRename(it, field.getText().toString());
+            }
+        });
+        p.addRow(ctx.getString(R.string.set_back), "", new Runnable() {
+            public void run() {
+                hideSoftInput(field);
+                closePanel();
+            }
+        });
+        showPanel(p.root);
+    }
+
+    private void hideSoftInput(View v) {
         try {
-            ctx.startActivity(intent);
-        } catch (Throwable t) {
-            android.util.Log.e("Homestead", "Failed to start RenameDialogActivity", t);
-        }
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && v != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        } catch (Throwable ignored) { }
     }
 
     private void applyInputRename(final AppModel.Item it, final String newName) {
@@ -1758,6 +1785,7 @@ public class HomeGrid implements SettingsPanel.Host {
         if (clock.getParent() instanceof ViewGroup) ((ViewGroup) clock.getParent()).removeView(clock);
         if (dateText.getParent() instanceof ViewGroup) ((ViewGroup) dateText.getParent()).removeView(dateText);
         if (barResText.getParent() instanceof ViewGroup) ((ViewGroup) barResText.getParent()).removeView(barResText);
+        if (weatherBadge.getParent() instanceof ViewGroup) ((ViewGroup) weatherBadge.getParent()).removeView(weatherBadge);
         barGreet = null;
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         boolean simple = Prefs.simpleMode(ctx);
@@ -1803,7 +1831,11 @@ public class HomeGrid implements SettingsPanel.Host {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.rightMargin = dp(16);
             topTitle = chip;
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wlp.rightMargin = dp(12);
             topBar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            topBar.addView(weatherBadge, wlp);
             topBar.addView(chip, clp);
             topBar.addView(clock);
             updateClock();
@@ -1853,6 +1885,10 @@ public class HomeGrid implements SettingsPanel.Host {
         }
         leftCol.addView(timeRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = dp(4);
+        leftCol.addView(weatherBadge, wlp);
         if (Prefs.greeting(ctx)) {
             barGreet = new TextView(ctx);
             barGreet.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -1861,21 +1897,10 @@ public class HomeGrid implements SettingsPanel.Host {
             paintText(barGreet);
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            glp.topMargin = dp(2);
+            glp.topMargin = dp(4);
             leftCol.addView(barGreet, glp);
         } else {
             barGreet = null;
-        }
-        // The greeting makes the bar two lines high. The title and the pills stay level with
-        // the clock, where they are without it, instead of centring on both lines.
-        int clockH = 0;
-        if (barGreet != null) {
-            int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-            clock.measure(any, any);
-            clockH = clock.getMeasuredHeight();
-            spacer.measure(any, any);
-            slp.topMargin = Math.max(0, (clockH - spacer.getMeasuredHeight()) / 2);
-            topBar.setGravity(Gravity.TOP);
         }
         topBar.addView(leftCol);
         topBar.addView(spacer, slp);
@@ -1897,7 +1922,6 @@ public class HomeGrid implements SettingsPanel.Host {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(PILL_H_DP));
             if (i > 0) lp.leftMargin = dp(12);
-            if (barGreet != null) lp.topMargin = Math.max(0, (clockH - dp(PILL_H_DP)) / 2);
             View pill = buildPill(pills.get(i));
             pillsByKey.put(pills.get(i).key(), pill);
             // Nothing above the bar, and no jumping to a tile past either end of it.
@@ -1910,8 +1934,42 @@ public class HomeGrid implements SettingsPanel.Host {
         // The page scrolls below the bar, never behind it, and fades out as it nears it. The
         // padding keeps the first tile well clear of the pills when the page is at the top.
         updateClock();
-        setScrollTop(barGreet != null ? BAR_H_DP + 24 : BAR_H_DP);
+        alignTopBar();
         column.setPadding(dp(MARGIN_DP), dp(28), dp(MARGIN_DP), dp(BOTTOM_DP));
+    }
+
+    private void alignTopBar() {
+        if (!barShown || topBar == null) return;
+        boolean weatherShown = weatherBadge != null && weatherBadge.getVisibility() == View.VISIBLE;
+        boolean multi = barGreet != null || weatherShown;
+        int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        int clockH = 0;
+        if (multi) {
+            clock.measure(any, any);
+            clockH = clock.getMeasuredHeight();
+            topBar.setGravity(Gravity.TOP);
+        } else {
+            topBar.setGravity(Gravity.CENTER_VERTICAL);
+        }
+        if (barSpacer != null && barSpacer.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) barSpacer.getLayoutParams();
+            if (multi) {
+                barSpacer.measure(any, any);
+                slp.topMargin = Math.max(0, (clockH - barSpacer.getMeasuredHeight()) / 2);
+            } else {
+                slp.topMargin = 0;
+            }
+            barSpacer.setLayoutParams(slp);
+        }
+        for (View pill : pillsByKey.values()) {
+            if (pill.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) pill.getLayoutParams();
+                lp.topMargin = multi ? Math.max(0, (clockH - dp(PILL_H_DP)) / 2) : 0;
+                pill.setLayoutParams(lp);
+            }
+        }
+        int topDp = BAR_H_DP + (barGreet != null ? 24 : 0) + (weatherShown ? 32 : 0);
+        setScrollTop(topDp);
     }
 
     /** The bar's height, which the scrolling page starts under. */

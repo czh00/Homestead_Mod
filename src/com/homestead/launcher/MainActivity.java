@@ -135,6 +135,13 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
                     home.showPanel(FireTvSettingsPanel.build(MainActivity.this, home));
                 } else if ("setup".equals(panelType)) {
                     home.showPanel(SetupPanel.build(MainActivity.this, home));
+                } else if ("inputs".equals(panelType)) {
+                    home.showPanel(InputChooserActivity.buildPanel(MainActivity.this, new Runnable() {
+                        @Override
+                        public void run() {
+                            home.closePanel();
+                        }
+                    }));
                 }
             }
         });
