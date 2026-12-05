@@ -112,6 +112,7 @@ public final class OverlayPanelHost {
                 return super.dispatchKeyEvent(e);
             }
         };
+        this.root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
     }
 
     public static boolean isShowing() {
@@ -132,7 +133,7 @@ public final class OverlayPanelHost {
         Lang.apply(serviceCtx);
         AppModel.ensureLoaded(serviceCtx);
 
-        if (active != null && active.root.getParent() != null) {
+        if (active != null && active.root.getParent() != null && !active.panels.isEmpty()) {
             if (panelType != null && panelType.equals(active.currentRootType)) {
                 dismiss();
                 return true;
@@ -237,7 +238,7 @@ public final class OverlayPanelHost {
         v.post(new Runnable() {
             @Override
             public void run() {
-                v.requestFocus();
+                if (!v.hasFocus()) v.requestFocus();
             }
         });
     }

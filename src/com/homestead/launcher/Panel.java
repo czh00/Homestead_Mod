@@ -86,6 +86,8 @@ public class Panel {
 
         root = new FrameLayout(c);
         root.setFocusable(false);
+        root.setFocusableInTouchMode(false);
+        root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         root.setClickable(true);
 
         LinearLayout list = new LinearLayout(c);
@@ -165,6 +167,10 @@ public class Panel {
         LinearLayout sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
+        // Clickable to swallow touches; must not make the sheet itself take D-pad focus.
+        sheet.setFocusable(false);
+        sheet.setFocusableInTouchMode(false);
+        sheet.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         sheet.setPadding(dp(20), dp(18), dp(20), dp(16));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SHEET_BG);
@@ -453,7 +459,9 @@ public class Panel {
     public void focusFirst() {
         for (int i = 0; i < column.getChildCount(); i++) {
             View v = column.getChildAt(i);
-            if (v.isFocusable()) { v.requestFocus(); return; }
+            if (v.getVisibility() == View.VISIBLE && v.isFocusable() && v.isEnabled()) {
+                if (v.requestFocus()) return;
+            }
         }
     }
 

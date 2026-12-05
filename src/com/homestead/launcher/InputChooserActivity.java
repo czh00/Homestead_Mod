@@ -261,16 +261,15 @@ public class InputChooserActivity extends Activity {
             }
         });
 
-        // Autofocus the first input row
-        if (firstRow != null) {
-            final View target = firstRow.cell;
-            p.root.post(new Runnable() {
-                @Override
-                public void run() {
-                    target.requestFocus();
-                }
-            });
-        }
+        // Autofocus the first input row (or fallback to Close row when no inputs exist)
+        final View target = (firstRow != null) ? firstRow.cell : null;
+        p.root.post(new Runnable() {
+            @Override
+            public void run() {
+                if (target != null) target.requestFocus();
+                else p.focusFirst();
+            }
+        });
         return p.root;
     }
 
