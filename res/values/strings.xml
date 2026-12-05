@@ -62,6 +62,8 @@
   <string name="opt_res_ram_storage">RAM + Storage</string>
   <string name="opt_res_ram_only">RAM only</string>
   <string name="res_storage_avail">Storage %.1fG free</string>
+  <string name="res_ram_g_fmt">RAM %1$.1f/%2$.1fG (%3$d%%)</string>
+  <string name="res_ram_m_fmt">RAM %1$d/%2$dM (%3$d%%)</string>
   <string name="opt_wide">Non-TV apps as wide tiles</string>
   <string name="opt_wide_help">Like Fire TV\'s own home: each app\'s icon on a banner-sized tile, in a grid like the TV apps.</string>
   <string name="opt_fire">Fire TV system icons</string>
@@ -163,6 +165,7 @@
   <string name="key_app_4">App button 4 (APP 4)</string>
   <string name="key_vid_info">Screen Info key (VID_SRC_INFO / 334)</string>
   <string name="key_num_title">Number %1$s</string>
+  <string name="key_code_fmt">KEY %1$d</string>
   <string name="key_act_none">None</string>
   <string name="key_act_sleep">Sleep / Standby</string>
   <string name="key_act_picture_settings">TV Picture Settings</string>

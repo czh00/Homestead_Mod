@@ -252,7 +252,7 @@ public final class RemoteActions {
                 String saved = c != null ? Prefs.customKeyName(c, code) : "";
                 String name = (saved != null && !saved.isEmpty()) ? saved : cleanKeyName(code);
                 if (name.equals(String.valueOf(code))) {
-                    return "KEY " + code;
+                    return c != null ? c.getString(R.string.key_code_fmt, code) : "KEY " + code;
                 }
                 return name + " (" + code + ")";
             } catch (Throwable ignored) { }

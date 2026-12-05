@@ -645,9 +645,9 @@ public class HomeGrid implements SettingsPanel.Host {
 
             String ramPart;
             if (totalMb >= 1000) {
-                ramPart = String.format(Locale.getDefault(), "RAM %.1f/%.1fG (%d%%)", usedMb / 1024f, totalMb / 1024f, memPct);
+                ramPart = c.getString(R.string.res_ram_g_fmt, usedMb / 1024f, totalMb / 1024f, memPct);
             } else {
-                ramPart = String.format(Locale.getDefault(), "RAM %d/%dM (%d%%)", Math.round(usedMb), Math.round(totalMb), memPct);
+                ramPart = c.getString(R.string.res_ram_m_fmt, Math.round(usedMb), Math.round(totalMb), memPct);
             }
 
             if (mode == Prefs.RES_RAM_ONLY) {
