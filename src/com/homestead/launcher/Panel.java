@@ -220,6 +220,7 @@ public class Panel {
         LinearLayout sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
+        // Clickable to swallow touches; must not make the sheet itself take D-pad focus.
         sheet.setFocusable(false);
         sheet.setFocusableInTouchMode(false);
         sheet.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);

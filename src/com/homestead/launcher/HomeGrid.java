@@ -1166,7 +1166,11 @@ public class HomeGrid implements SettingsPanel.Host {
         panels.add(v);
         panelFocus.add(null);
         v.requestFocus();
-        v.post(new Runnable() { public void run() { v.requestFocus(); } });
+        v.post(new Runnable() {
+            public void run() {
+                if (!v.hasFocus()) v.requestFocus();
+            }
+        });
     }
 
     public void closePanel() {
