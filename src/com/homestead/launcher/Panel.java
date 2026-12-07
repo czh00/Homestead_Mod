@@ -143,27 +143,27 @@ public class Panel {
         LinearLayout metaBar = new LinearLayout(c);
         metaBar.setOrientation(LinearLayout.HORIZONTAL);
         metaBar.setGravity(Gravity.CENTER_VERTICAL);
-        clockHdr = text("", 12, SUB);
-        TextFit.attach(clockHdr, 9, 12, 1);
+        clockHdr = text("", 11, SUB);
+        TextFit.attach(clockHdr, 8, 11, 1);
         metaBar.addView(clockHdr, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         metaBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        dateHdr = text("", 12, SUB);
+        dateHdr = text("", 11, SUB);
         dateHdr.setGravity(Gravity.END);
-        TextFit.attach(dateHdr, 9, 12, 1);
+        TextFit.attach(dateHdr, 8, 11, 1);
         metaBar.addView(dateHdr, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         updateClockHeader();
-        list.addView(metaBar, lp(0, dp(8)));
+        list.addView(metaBar, lp(0, dp(6)));
 
-        TextView t = text(title, 18, TEXT);
+        TextView t = text(title, 16, TEXT);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        TextFit.attach(t, 12, 18, 2);
+        TextFit.attach(t, 11, 16, 2);
         list.addView(t, lp(0, dp(2)));
         if (subtitle != null) {
-            TextView sub = text(subtitle, 12, SUB);
-            TextFit.attach(sub, 9, 12, 2);
-            list.addView(sub, lp(0, dp(8)));
+            TextView sub = text(subtitle, 11, SUB);
+            TextFit.attach(sub, 9, 11, 2);
+            list.addView(sub, lp(0, dp(6)));
         } else {
             // A fixed height: a bare View asked to wrap its content takes all the space left.
             list.addView(new View(c), new LinearLayout.LayoutParams(
@@ -224,11 +224,11 @@ public class Panel {
         sheet.setFocusable(false);
         sheet.setFocusableInTouchMode(false);
         sheet.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        sheet.setPadding(dp(20), dp(18), dp(20), dp(16));
+        sheet.setPadding(dp(14), dp(16), dp(14), dp(14));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SHEET_BG);
         bg.setStroke(Math.max(1, dp(1)), 0x22FFFFFF);
-        bg.setCornerRadius(dp(22));
+        bg.setCornerRadius(dp(18));
         sheet.setBackground(bg);
         sheet.setElevation(dp(16));
         sheet.setClipToPadding(false);
@@ -239,26 +239,26 @@ public class Panel {
         foot.setOrientation(LinearLayout.VERTICAL);
         foot.setFocusable(false);
         foot.setFocusableInTouchMode(false);
-        foot.setPadding(dp(12), dp(10), dp(12), dp(10));
+        foot.setPadding(dp(10), dp(8), dp(10), dp(8));
         GradientDrawable fbg = new GradientDrawable();
         fbg.setColor(PANE_BG);
         fbg.setStroke(Math.max(1, dp(1)), 0x1CFFFFFF);
-        fbg.setCornerRadius(dp(16));
+        fbg.setCornerRadius(dp(14));
         foot.setBackground(fbg);
         foot.addView(helpBody, lp(0, 0));
         TextFit.attach(helpBody, 9, 12, 5);
         foot.addView(statusBox, lp(dp(6), 0));
-        sheet.addView(foot, lp(dp(8), 0));
+        sheet.addView(foot, lp(dp(6), 0));
         helpBox = foot;
         helpBox.setVisibility(View.GONE);
 
         int screen = c.getResources().getDisplayMetrics().widthPixels;
-        sheetWidth = Math.min(dp(336), Math.max(dp(276), screen * 33 / 100));
+        sheetWidth = Math.max(dp(160), screen / 5);
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
                 sheetWidth, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
-        slp.topMargin = dp(18);
-        slp.bottomMargin = dp(18);
-        slp.rightMargin = dp(24);
+        slp.topMargin = dp(16);
+        slp.bottomMargin = dp(16);
+        slp.rightMargin = dp(16);
         root.addView(sheet, slp);
         animated = sheet;
 
@@ -297,7 +297,7 @@ public class Panel {
 
     /** Slide floating card in cleanly from the right edge while fading the dim scrim. */
     private void enter() {
-        animated.setTranslationX(sheetWidth + dp(28));
+        animated.setTranslationX(sheetWidth + dp(20));
         animated.animate().translationX(0f).setDuration(220)
                 .setInterpolator(new DecelerateInterpolator(2f)).start();
         if (root.getBackground() != null) {
@@ -348,9 +348,9 @@ public class Panel {
 
     /** A paragraph in the list itself, whatever comes before it. */
     public TextView addText(String text) {
-        TextView n = text(text, 14, SUB);
-        n.setLineSpacing(dp(3), 1f);
-        column.addView(n, lp(dp(2), dp(12)));
+        TextView n = text(text, 12, SUB);
+        n.setLineSpacing(dp(2), 1f);
+        column.addView(n, lp(dp(2), dp(10)));
         lastRow = null;
         return n;
     }
@@ -362,11 +362,11 @@ public class Panel {
         e.setHint(hint);
         e.setTextColor(TEXT);
         e.setHintTextColor(MUTE);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         e.setSingleLine(true);
         e.setFocusable(true);
         e.setFocusableInTouchMode(true);
-        e.setPadding(dp(16), dp(12), dp(16), dp(12));
+        e.setPadding(dp(12), dp(10), dp(12), dp(10));
         final GradientDrawable bg = new GradientDrawable();
         bg.setColor(ROW_BG);
         bg.setCornerRadius(dp(10));
@@ -413,50 +413,50 @@ public class Panel {
         final RowCell cell = new RowCell(ctx);
         cell.setFocusable(true);
         cell.setFocusableInTouchMode(true);
-        cell.setMinimumHeight(dp(44));
-        cell.setPadding(dp(14), dp(9), dp(14), dp(9));
+        cell.setMinimumHeight(dp(40));
+        cell.setPadding(dp(10), dp(8), dp(10), dp(8));
 
         RowLine line = new RowLine(ctx);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView l = text(label, 15, TEXT);
-        TextFit.attach(l, 10, 15, 2);
+        TextView l = text(label, 14, TEXT);
+        TextFit.attach(l, 9, 14, 2);
         line.addView(l, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f));
         line.name = l;
 
         TextView badge = text("", 9, 0xFFE8C468);
         badge.setLetterSpacing(0.08f);
-        badge.setPadding(dp(6), dp(1), dp(6), dp(1));
+        badge.setPadding(dp(5), dp(1), dp(5), dp(1));
         badge.setVisibility(View.GONE);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.leftMargin = dp(8);
+        blp.leftMargin = dp(6);
         line.addView(badge, blp);
 
         line.addView(new View(ctx), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        TextView v = text(value == null ? "" : value, 13, DEFAULT_VALUE);
+        TextView v = text(value == null ? "" : value, 12, DEFAULT_VALUE);
         v.setGravity(Gravity.END);
-        TextFit.attach(v, 9, 13, 2);
+        TextFit.attach(v, 9, 12, 2);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.leftMargin = dp(10);
+        vlp.leftMargin = dp(6);
         line.addView(v, vlp);
         line.value = v;
 
         Toggle sw = new Toggle(ctx);
         sw.setVisibility(View.GONE);
-        LinearLayout.LayoutParams swlp = new LinearLayout.LayoutParams(dp(36), dp(20));
-        swlp.leftMargin = dp(10);
+        LinearLayout.LayoutParams swlp = new LinearLayout.LayoutParams(dp(32), dp(18));
+        swlp.leftMargin = dp(6);
         line.addView(sw, swlp);
 
-        TextView chev = text("›", 19, MUTE);
+        TextView chev = text("›", 17, MUTE);
         chev.setVisibility(View.GONE);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.leftMargin = dp(10);
+        clp.leftMargin = dp(6);
         line.addView(chev, clp);
 
         cell.addView(line, new FrameLayout.LayoutParams(
@@ -498,15 +498,15 @@ public class Panel {
         bg.setColor(0x14FFFFFF);
         bg.setCornerRadius(dp(10));
         box.setBackground(bg);
-        box.setPadding(dp(14), dp(10), dp(14), dp(10));
+        box.setPadding(dp(10), dp(8), dp(10), dp(8));
         box.setFocusable(false);
 
-        TextView l = text(label.toUpperCase(Locale.US), 11, MUTE);
+        TextView l = text(label.toUpperCase(Locale.US), 10, MUTE);
         l.setLetterSpacing(0.1f);
-        TextFit.attach(l, 9, 11, 1);
+        TextFit.attach(l, 8, 10, 1);
         box.addView(l, lp(0, dp(2)));
-        TextView v = text("", 15, DEFAULT_VALUE);
-        TextFit.attach(v, 10, 15, 4);
+        TextView v = text("", 13, DEFAULT_VALUE);
+        TextFit.attach(v, 9, 13, 4);
         box.addView(v, lp(0, 0));
 
         statusBox.addView(box, lp(statusBox.getChildCount() == 0 ? 0 : dp(8), 0));
@@ -810,8 +810,8 @@ public class Panel {
         public Row setSwatch(android.graphics.drawable.Drawable d) {
             View s = new View(panel.ctx);
             s.setBackground(d);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(36), panel.dp(24));
-            lp.rightMargin = panel.dp(14);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(28), panel.dp(20));
+            lp.rightMargin = panel.dp(10);
             ((LinearLayout) label.getParent()).addView(s, 0, lp);
             return this;
         }
@@ -822,8 +822,8 @@ public class Panel {
             android.widget.ImageView iv = new android.widget.ImageView(panel.ctx);
             iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             iv.setImageDrawable(d);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(24), panel.dp(24));
-            lp.rightMargin = panel.dp(12);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(20), panel.dp(20));
+            lp.rightMargin = panel.dp(8);
             ((LinearLayout) label.getParent()).addView(iv, 0, lp);
             return this;
         }
@@ -835,7 +835,7 @@ public class Panel {
             }
             boolean enabled = cell.isEnabled();
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(panel.dp(14));
+            bg.setCornerRadius(panel.dp(12));
             bg.setColor(focused ? FOCUS_BG : ROW_BG);
             if (lifted) bg.setStroke(panel.dp(3), LIFT);
             else if (!focused) bg.setStroke(Math.max(1, panel.dp(1)), 0x1EFFFFFF);
