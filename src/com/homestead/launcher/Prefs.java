@@ -79,6 +79,7 @@ public final class Prefs {
     private static final String K_SCREEN_BRIGHTNESS = "screen_brightness";
     private static final String K_BRIGHTNESS_MODE = "brightness_mode";
     private static final String K_CUSTOM_KEY_CODES = "custom_key_codes";
+    private static final String K_QUICK_APPS = "quick_apps";
     public static final String BRIGHTNESS_MODE_SYSTEM = "system";
     public static final String BRIGHTNESS_MODE_OVERLAY = "overlay";
 
@@ -421,6 +422,55 @@ public final class Prefs {
 
     public static String customKeyName(Context c, int code) {
         return sp(c).getString("custom_key_name_" + code, "");
+    }
+
+    public static List<String> quickApps(Context c) {
+        String raw = sp(c).getString(K_QUICK_APPS, "");
+        List<String> out = new ArrayList<String>();
+        if (raw == null || raw.isEmpty()) return out;
+        for (String part : raw.split(",")) {
+            String t = part.trim();
+            if (!t.isEmpty() && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    public static void setQuickApps(Context c, List<String> pkgs) {
+        StringBuilder sb = new StringBuilder();
+        if (pkgs != null) {
+            for (int i = 0; i < pkgs.size(); i++) {
+                String p = pkgs.get(i);
+                if (p == null || p.trim().isEmpty()) continue;
+                if (sb.length() > 0) sb.append(",");
+                sb.append(p.trim());
+            }
+        }
+        sp(c).edit().putString(K_QUICK_APPS, sb.toString()).apply();
+    }
+
+    public static boolean isQuickApp(Context c, String pkg) {
+        return pkg != null && quickApps(c).contains(pkg);
+    }
+
+    public static boolean toggleQuickApp(Context c, String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return false;
+        List<String> list = quickApps(c);
+        boolean added;
+        if (list.contains(pkg)) {
+            list.remove(pkg);
+            added = false;
+        } else {
+            list.add(pkg);
+            added = true;
+        }
+        setQuickApps(c, list);
+        return added;
+    }
+
+    public static int quickAppsCount(Context c) {
+        return quickApps(c).size();
     }
 
     public static boolean redKeySleep(Context c) {

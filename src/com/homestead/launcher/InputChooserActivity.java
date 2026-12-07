@@ -130,9 +130,13 @@ public class InputChooserActivity extends Activity {
         Collections.sort(items, new Comparator<InputItem>() {
             @Override
             public int compare(InputItem a, InputItem b) {
-                // 1. Connected first
+                // 1. Connected / standby before disconnected, active signal first
                 if (a.connected != b.connected) {
                     return a.connected ? -1 : 1;
+                }
+                if (a.state != b.state) {
+                    if (a.state == TvInputManager.INPUT_STATE_CONNECTED) return -1;
+                    if (b.state == TvInputManager.INPUT_STATE_CONNECTED) return 1;
                 }
                 // 2. By port number (HDMI 1 before HDMI 2 before HDMI 3...)
                 if (a.portNumber != b.portNumber) {
@@ -196,7 +200,8 @@ public class InputChooserActivity extends Activity {
                 final InputItem it = items.get(i);
                 if (!it.connected) continue;
 
-                String status = (it.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY)
+                boolean standby = (it.state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY);
+                String status = standby
                         ? c.getString(R.string.input_standby)
                         : c.getString(R.string.input_connected);
 
@@ -207,7 +212,7 @@ public class InputChooserActivity extends Activity {
                         if (onDismiss != null) onDismiss.run();
                     }
                 });
-                r.setValueColor(0xFFA7D28F);
+                r.setValueColor(standby ? 0xFF8E96A0 : 0xFFA7D28F);
                 if (firstRow == null) firstRow = r;
             }
         }
@@ -228,7 +233,7 @@ public class InputChooserActivity extends Activity {
                         if (onDismiss != null) onDismiss.run();
                     }
                 });
-                r.setValueColor(0xFF6A7F94);
+                r.setValueColor(0xFF7A828C);
                 if (firstRow == null) firstRow = r;
             }
 
@@ -261,15 +266,11 @@ public class InputChooserActivity extends Activity {
             }
         });
 
-        // Autofocus the first input row
+        // Autofocus the first input row (plus Panel's restoreFocus on attach/window focus)
         if (firstRow != null) {
-            final View target = firstRow.cell;
-            p.root.post(new Runnable() {
-                @Override
-                public void run() {
-                    target.requestFocus();
-                }
-            });
+            firstRow.cell.requestFocus();
+        } else {
+            p.focusFirst();
         }
         return p.root;
     }

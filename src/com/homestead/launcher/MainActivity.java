@@ -142,6 +142,13 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
                             home.closePanel();
                         }
                     }));
+                } else if ("quick_apps".equals(panelType)) {
+                    home.showPanel(QuickAppsPanel.buildMenu(MainActivity.this, home, new Runnable() {
+                        @Override
+                        public void run() {
+                            home.closePanel();
+                        }
+                    }));
                 }
             }
         });

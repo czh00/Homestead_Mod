@@ -1164,6 +1164,7 @@ public class HomeGrid implements SettingsPanel.Host {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         panels.add(v);
         panelFocus.add(null);
+        v.requestFocus();
         v.post(new Runnable() { public void run() { v.requestFocus(); } });
     }
 

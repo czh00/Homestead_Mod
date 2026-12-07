@@ -93,6 +93,17 @@ public final class OverlayPanelHost {
         this.wm = wm;
         this.root = new FrameLayout(c) {
             @Override
+            public void onWindowFocusChanged(boolean hasWindowFocus) {
+                super.onWindowFocusChanged(hasWindowFocus);
+                if (hasWindowFocus && !panels.isEmpty()) {
+                    View top = panels.get(panels.size() - 1);
+                    if (top.findFocus() == null) {
+                        top.requestFocus();
+                    }
+                }
+            }
+
+            @Override
             public boolean dispatchKeyEvent(KeyEvent e) {
                 if (RemoteActions.handleKeyEvent(ctx, e)) {
                     return true;
@@ -194,6 +205,13 @@ public final class OverlayPanelHost {
                     host.closePanel();
                 }
             });
+        } else if ("quick_apps".equals(panelType)) {
+            return QuickAppsPanel.buildMenu(c, host, new Runnable() {
+                @Override
+                public void run() {
+                    host.closePanel();
+                }
+            });
         }
         return SettingsPanel.build(c, host);
     }
@@ -234,6 +252,7 @@ public final class OverlayPanelHost {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         panels.add(v);
         panelFocus.add(null);
+        v.requestFocus();
         v.post(new Runnable() {
             @Override
             public void run() {

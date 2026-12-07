@@ -293,6 +293,7 @@ public final class RemoteActions {
         if ("screen_display".equals(action)) return c.getString(R.string.key_act_screen_display);
         if ("info_hud".equals(action)) return c.getString(R.string.key_act_info_hud);
         if ("set_homestead".equals(action)) return c.getString(R.string.key_act_set_homestead);
+        if ("quick_apps".equals(action)) return c.getString(R.string.key_act_quick_apps);
         if ("set_health".equals(action)) return c.getString(R.string.key_act_set_health);
         if ("set_debloat".equals(action)) return c.getString(R.string.key_act_set_debloat);
         if ("set_firetv".equals(action)) return c.getString(R.string.key_act_set_firetv);
@@ -593,6 +594,10 @@ public final class RemoteActions {
             openHomesteadPanel(c, "settings");
             return;
         }
+        if ("quick_apps".equals(action)) {
+            openHomesteadPanel(c, "quick_apps");
+            return;
+        }
         if ("set_health".equals(action)) {
             openHomesteadPanel(c, "health");
             return;
@@ -735,7 +740,7 @@ public final class RemoteActions {
         }
     }
 
-    private static void launchApp(Context c, String pkg) {
+    public static void launchApp(Context c, String pkg) {
         try {
             PackageManager pm = c.getPackageManager();
             Intent it = pm.getLeanbackLaunchIntentForPackage(pkg);
@@ -1096,6 +1101,10 @@ public final class RemoteActions {
             grid.showPanel(SetupPanel.build(c, host));
         } else if ("inputs".equals(panelType)) {
             grid.showPanel(InputChooserActivity.buildPanel(c, new Runnable() {
+                public void run() { grid.closePanel(); }
+            }));
+        } else if ("quick_apps".equals(panelType)) {
+            grid.showPanel(QuickAppsPanel.buildMenu(c, host, new Runnable() {
                 public void run() { grid.closePanel(); }
             }));
         }

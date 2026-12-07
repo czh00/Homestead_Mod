@@ -1035,6 +1035,25 @@ public final class SettingsPanel {
             }
         });
 
+        final Panel.Row quickAppsRow = p.addRow(c.getString(R.string.set_remote_quick_apps),
+                "", null).opens();
+        quickAppsRow.setHelp(c.getString(R.string.set_remote_quick_apps_help));
+        quickAppsRow.setValueColor(0xFF8FA3B8);
+        final Runnable refreshQuickAppsSummary = new Runnable() {
+            public void run() {
+                int count = Prefs.quickAppsCount(c);
+                quickAppsRow.setValue(count == 0
+                        ? c.getString(R.string.quick_apps_none)
+                        : c.getString(R.string.quick_apps_count, count));
+            }
+        };
+        refreshQuickAppsSummary.run();
+        quickAppsRow.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(QuickAppsPanel.buildPicker(c, host, refreshQuickAppsSummary));
+            }
+        });
+
         // 1. Channel buttons
         p.addHeader(c.getString(R.string.set_remote_sec_channel));
         final Panel.Row chUpRow = p.addRow(c.getString(R.string.key_ch_up),
@@ -1460,6 +1479,7 @@ public final class SettingsPanel {
         // Standard actions
         final String[] standardActions = {
                 "",
+                "quick_apps",
                 "set_homestead",
                 "info_hud",
                 "picture_settings",
@@ -1500,6 +1520,7 @@ public final class SettingsPanel {
 
         // Homestead Settings Section
         final String[] homesteadActions = {
+                "quick_apps",
                 "set_homestead",
                 "set_health",
                 "set_debloat",

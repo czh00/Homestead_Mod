@@ -84,9 +84,58 @@ public class Panel {
         this.style = style;
         this.subtitle = subtitle;
 
-        root = new FrameLayout(c);
-        root.setFocusable(false);
+        root = new FrameLayout(c) {
+            @Override
+            public boolean requestFocus(int direction, android.graphics.Rect previouslyFocusedRect) {
+                if (isInteractive(findFocus())) return true;
+                if (restoreFocus()) return true;
+                return super.requestFocus(direction, previouslyFocusedRect);
+            }
+
+            @Override
+            public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+                boolean handled = super.dispatchTouchEvent(ev);
+                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    post(new Runnable() {
+                        public void run() {
+                            if (!isInteractive(findFocus())) restoreFocus();
+                        }
+                    });
+                }
+                return handled;
+            }
+
+            @Override
+            public void onWindowFocusChanged(boolean hasWindowFocus) {
+                super.onWindowFocusChanged(hasWindowFocus);
+                if (hasWindowFocus && !isInteractive(findFocus())) {
+                    restoreFocus();
+                }
+            }
+
+            @Override
+            public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    int code = e.getKeyCode();
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_UP
+                            || code == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                            || code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                            || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                            || code == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                            || code == android.view.KeyEvent.KEYCODE_ENTER
+                            || code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                        if (!isInteractive(findFocus()) && restoreFocus()) {
+                            return true;
+                        }
+                    }
+                }
+                return super.dispatchKeyEvent(e);
+            }
+        };
         root.setClickable(true);
+        root.setFocusable(false);
+        root.setFocusableInTouchMode(false);
+        root.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
 
         LinearLayout list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -126,12 +175,18 @@ public class Panel {
         sv.setFillViewport(true);
         sv.setClipToPadding(false);
         sv.setClipChildren(false);
+        sv.setFocusable(false);
+        sv.setFocusableInTouchMode(false);
+        sv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         // Room for the focused card's zoom and lift on all sides.
         sv.setPadding(dp(4), dp(4), dp(4), dp(6));
         column = new LinearLayout(c);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setClipChildren(false);
         column.setClipToPadding(false);
+        column.setFocusable(false);
+        column.setFocusableInTouchMode(false);
+        column.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         sv.addView(column, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         list.addView(sv, new LinearLayout.LayoutParams(
@@ -165,6 +220,9 @@ public class Panel {
         LinearLayout sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
+        sheet.setFocusable(false);
+        sheet.setFocusableInTouchMode(false);
+        sheet.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         sheet.setPadding(dp(20), dp(18), dp(20), dp(16));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SHEET_BG);
@@ -178,6 +236,8 @@ public class Panel {
 
         LinearLayout foot = new LinearLayout(c);
         foot.setOrientation(LinearLayout.VERTICAL);
+        foot.setFocusable(false);
+        foot.setFocusableInTouchMode(false);
         foot.setPadding(dp(12), dp(10), dp(12), dp(10));
         GradientDrawable fbg = new GradientDrawable();
         fbg.setColor(PANE_BG);
@@ -205,6 +265,12 @@ public class Panel {
             private boolean shown;
             public void onViewAttachedToWindow(View v) {
                 updateClockHeader();
+                if (!isInteractive(root.findFocus())) restoreFocus();
+                root.post(new Runnable() {
+                    public void run() {
+                        if (!isInteractive(root.findFocus())) restoreFocus();
+                    }
+                });
                 if (shown) return;
                 shown = true;
                 enter();
@@ -450,11 +516,26 @@ public class Panel {
         return r;
     }
 
-    public void focusFirst() {
+    private boolean isInteractive(View v) {
+        return v != null && (v instanceof RowCell || v instanceof EditText)
+                && v.isAttachedToWindow() && v.getVisibility() == View.VISIBLE && v.isEnabled();
+    }
+
+    private boolean restoreFocus() {
+        if (focused != null && isInteractive(focused.cell) && focused.cell.requestFocus()) {
+            return true;
+        }
         for (int i = 0; i < column.getChildCount(); i++) {
             View v = column.getChildAt(i);
-            if (v.isFocusable()) { v.requestFocus(); return; }
+            if (v.getVisibility() == View.VISIBLE && v.isFocusable() && v.isEnabled() && v.requestFocus()) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    public void focusFirst() {
+        restoreFocus();
     }
 
     // ---------------------------------------------------------------- explanation
@@ -731,6 +812,18 @@ public class Panel {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(36), panel.dp(24));
             lp.rightMargin = panel.dp(14);
             ((LinearLayout) label.getParent()).addView(s, 0, lp);
+            return this;
+        }
+
+        /** A square icon before the label, scaled cleanly without distortion. */
+        public Row setIcon(android.graphics.drawable.Drawable d) {
+            if (d == null) return this;
+            android.widget.ImageView iv = new android.widget.ImageView(panel.ctx);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            iv.setImageDrawable(d);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(panel.dp(24), panel.dp(24));
+            lp.rightMargin = panel.dp(12);
+            ((LinearLayout) label.getParent()).addView(iv, 0, lp);
             return this;
         }
 
