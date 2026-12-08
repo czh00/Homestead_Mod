@@ -31,14 +31,12 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * A settings page: a title and focusable rows, each with a label, an optional right-hand
- * value and an action.
+ * A settings/menu page: a floating right-side card with a title and focusable rows, each with
+ * a label, an optional right-hand value and an action.
  *
- * Two layouts. FULL fills the screen with the list on the left and, on the right, a pane
- * that explains whichever row has focus. SHEET is a narrow panel on the right edge over the
- * dimmed home screen, so changes to the grid show behind it, with the explanation under the
- * list. Either way a note added straight after a row becomes that row's explanation instead
- * of a paragraph in the list.
+ * All menus share this single unified card style with no foreground dim mask, so the home
+ * screen or foreground app/HDMI feed stays unobstructed beside it. A note added straight after
+ * a row becomes that row's explanation at the bottom of the card instead of a paragraph in the list.
  *
  * Shown inside the launcher's current window rather than as an Activity, because starting
  * an Activity from the overlay host is delayed by Fire OS's background-start block.
@@ -47,7 +45,7 @@ public class Panel {
 
     public static final int FULL = 0, SHEET = 1;
 
-    private static final int NAVY = 0xFF090D16, SHEET_BG = 0xE00E1420;
+    private static final int SHEET_BG = 0xE00E1420;
     private static final int TEXT = 0xFFF0F4FA, SUB = 0xFFA4B3C6, MUTE = 0xFF77899E;
     private static final int HEAD = 0xFF8BB4E6, ROW_BG = 0x16FFFFFF, PANE_BG = 0x14FFFFFF;
     private static final int FOCUS_BG = 0xFFF4F7FC, FOCUS_TEXT = 0xFF0B111D;
@@ -57,10 +55,8 @@ public class Panel {
 
     public final FrameLayout root;
     private final Context ctx;
-    private final int style;
-    private final String subtitle;
     private final LinearLayout column;
-    private final TextView helpTitle, helpBody;
+    private final TextView helpBody;
     private final View helpBox;
     private final LinearLayout statusBox;
     private final View animated;
@@ -76,13 +72,11 @@ public class Panel {
     private static final class Section { String help; }
 
     public Panel(Context c, String title, String subtitle) {
-        this(c, title, subtitle, FULL);
+        this(c, title, subtitle, SHEET);
     }
 
     public Panel(Context c, String title, String subtitle, int style) {
         this.ctx = c;
-        this.style = style;
-        this.subtitle = subtitle;
 
         root = new FrameLayout(c) {
             @Override
@@ -206,17 +200,13 @@ public class Panel {
             }
         });
 
-        helpTitle = text("", 14, TEXT);
-        helpTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         helpBody = text("", 12, SUB);
         helpBody.setLineSpacing(dp(2), 1f);
         statusBox = new LinearLayout(c);
         statusBox.setOrientation(LinearLayout.VERTICAL);
         statusBox.setVisibility(View.GONE);
 
-        // Preserve existing sheet dim & glass opacity; unify all menus to the floating right-side card proportions.
-        root.setBackgroundColor(0x80000000);
-
+        // Unified floating right-side card style with no foreground dim mask.
         LinearLayout sheet = new LinearLayout(c);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
@@ -295,22 +285,11 @@ public class Panel {
         } catch (Throwable ignored) { }
     }
 
-    /** Slide floating card in cleanly from the right edge while fading the dim scrim. */
+    /** Slide floating card in cleanly from the right edge. */
     private void enter() {
         animated.setTranslationX(sheetWidth + dp(20));
         animated.animate().translationX(0f).setDuration(220)
                 .setInterpolator(new DecelerateInterpolator(2f)).start();
-        if (root.getBackground() != null) {
-            root.getBackground().setAlpha(0);
-            final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofInt(0, 255);
-            a.setDuration(220);
-            a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-                public void onAnimationUpdate(android.animation.ValueAnimator va) {
-                    root.getBackground().setAlpha((Integer) va.getAnimatedValue());
-                }
-            });
-            a.start();
-        }
     }
 
     // ---------------------------------------------------------------- building
