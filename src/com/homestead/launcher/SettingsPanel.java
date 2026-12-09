@@ -1094,6 +1094,7 @@ public final class SettingsPanel {
                 brightModeRow.setValue(isOverlay
                         ? c.getString(R.string.set_remote_bright_mode_overlay)
                         : c.getString(R.string.set_remote_bright_mode_system));
+                if (isOverlay) RemoteActions.restoreSystemBrightness(c);
                 RemoteActions.applyBrightness(c);
             }
         });
@@ -1140,6 +1141,7 @@ public final class SettingsPanel {
                     colorRows[i].setValue(RemoteActions.getKeyFullActionDescription(c, colorKeys[i]));
                 }
                 refreshCustomSummary.run();
+                RemoteActions.restoreSystemBrightness(c);
                 RemoteActions.applyBrightness(c);
                 RemoteActions.updateKeyFilter(c);
                 android.widget.Toast.makeText(c, R.string.set_remote_reset_done,

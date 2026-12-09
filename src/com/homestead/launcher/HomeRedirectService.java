@@ -734,6 +734,17 @@ public class HomeRedirectService extends AccessibilityService {
         }
     }
 
+    static void clearOverlayBrightness() {
+        HomeRedirectService s = instance;
+        if (s == null || s.attached == null || s.lp == null || s.wm == null) return;
+        try {
+            if (s.lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                s.lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                s.wm.updateViewLayout(s.attached, s.lp);
+            }
+        } catch (Throwable ignored) { }
+    }
+
     /** Last resort: if the picked app never appears, do not sit on the screen forever. */
     private void armPickTimeout() {
         final long myEpoch = epoch;
@@ -799,6 +810,8 @@ public class HomeRedirectService extends AccessibilityService {
         attached = null;
         if (Prefs.screenBrightness(this) < 100) {
             RemoteActions.ensureDimmerOnTop(this);
+        } else {
+            RemoteActions.removeGlobalDimmer();
         }
     }
 

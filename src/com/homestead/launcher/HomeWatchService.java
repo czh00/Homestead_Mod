@@ -414,6 +414,17 @@ public class HomeWatchService extends Service {
         }
     }
 
+    static void clearOverlayBrightness() {
+        HomeWatchService s = instance;
+        if (s == null || s.attached == null || s.lp == null || s.wm == null) return;
+        try {
+            if (s.lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                s.lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                s.wm.updateViewLayout(s.attached, s.lp);
+            }
+        } catch (Throwable ignored) { }
+    }
+
     private void revealSoon(long delayMs) {
         if (pendingReveal != null) return;
         final long myEpoch = epoch;
@@ -454,6 +465,8 @@ public class HomeWatchService extends Service {
         attached = null;
         if (Prefs.screenBrightness(this) < 100) {
             RemoteActions.ensureDimmerOnTop(this);
+        } else {
+            RemoteActions.removeGlobalDimmer();
         }
     }
 

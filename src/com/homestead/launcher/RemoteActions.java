@@ -57,6 +57,16 @@ public final class RemoteActions {
     private static final String TAG = "Homestead";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final class DimmerEntry {
+        final View view;
+        final WindowManager wm;
+        DimmerEntry(View view, WindowManager wm) {
+            this.view = view;
+            this.wm = wm;
+        }
+    }
+    private static final List<DimmerEntry> ACTIVE_DIMMERS = new ArrayList<DimmerEntry>();
+    private static long dimmerEpoch = 0L;
     private static View dimmerView;
     private static View hudView;
     private static TextView hudText;
@@ -810,9 +820,24 @@ public final class RemoteActions {
     }
 
     public static void setMaskOff(Context c) {
-        Prefs.setScreenBrightness(c, 100);
-        applyBrightness(c);
-        showHud(c, 100);
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        Prefs.setScreenBrightness(app, 100);
+        dimmerEpoch++;
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                // Explicitly inspect and clear every dimmer layer, window override, and system brightness
+                removeGlobalDimmerNow();
+                restoreSystemBrightness(app);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+        showHud(app, 100);
     }
 
     public static void setMask100(Context c) {
@@ -834,10 +859,17 @@ public final class RemoteActions {
     }
 
     public static void applyBrightness(final Context c, final boolean ensureDimmerTop) {
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        final long myEpoch = dimmerEpoch;
         Runnable task = new Runnable() {
             @Override
             public void run() {
-                applyBrightnessNow(c, ensureDimmerTop);
+                if (myEpoch != dimmerEpoch && Prefs.screenBrightness(app) >= 100) {
+                    removeGlobalDimmerNow();
+                    return;
+                }
+                applyBrightnessNow(app, ensureDimmerTop);
             }
         };
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -847,26 +879,47 @@ public final class RemoteActions {
         }
     }
 
-    private static void applyBrightnessNow(Context c, boolean ensureDimmerTop) {
-        int level = Prefs.screenBrightness(c);
-        int sysVal = Math.round(level * 255f / 100f);
-
-        // 1. Try system-wide SCREEN_BRIGHTNESS setting
+    static void restoreSystemBrightness(Context c) {
+        if (c == null) return;
         try {
             Settings.System.putInt(c.getContentResolver(),
                     Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
             Settings.System.putInt(c.getContentResolver(),
-                    Settings.System.SCREEN_BRIGHTNESS, sysVal);
+                    Settings.System.SCREEN_BRIGHTNESS, 255);
         } catch (Throwable ignored) { }
-
-        // 2. Try ADB if available
         if (AdbBridge.isReady(c)) {
             AdbBridge.run(new String[] {
                     "pm grant " + c.getPackageName() + " android.permission.WRITE_SETTINGS",
                     "settings put system screen_brightness_mode 0",
-                    "settings put system screen_brightness " + sysVal,
-                    "settings put global picture_backlight " + level
+                    "settings put system screen_brightness 255",
+                    "settings put global picture_backlight 100"
             }, null);
+        }
+    }
+
+    private static void applyBrightnessNow(Context c, boolean ensureDimmerTop) {
+        int level = Prefs.screenBrightness(c);
+        boolean overlayMode = Prefs.isBrightnessModeOverlay(c);
+
+        // 1 & 2. System-wide brightness / ADB backlight only in System mode.
+        // In Overlay mode, touching hardware backlight double-dims and can drift out of sync.
+        if (!overlayMode) {
+            int sysVal = Math.round(level * 255f / 100f);
+            try {
+                Settings.System.putInt(c.getContentResolver(),
+                        Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
+                Settings.System.putInt(c.getContentResolver(),
+                        Settings.System.SCREEN_BRIGHTNESS, sysVal);
+            } catch (Throwable ignored) { }
+
+            if (AdbBridge.isReady(c)) {
+                AdbBridge.run(new String[] {
+                        "pm grant " + c.getPackageName() + " android.permission.WRITE_SETTINGS",
+                        "settings put system screen_brightness_mode 0",
+                        "settings put system screen_brightness " + sysVal,
+                        "settings put global picture_backlight " + level
+                }, null);
+            }
         }
 
         // 3. Update window brightness for active launcher activity
@@ -874,7 +927,7 @@ public final class RemoteActions {
         if (act != null && !act.isFinishing()) {
             try {
                 WindowManager.LayoutParams lp = act.getWindow().getAttributes();
-                if (Prefs.isBrightnessModeOverlay(c)) {
+                if (overlayMode) {
                     // In overlay mode, window backlight should NOT be dimmed,
                     // otherwise window dimming + overlay mask double-dims the screen!
                     if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
@@ -893,27 +946,31 @@ public final class RemoteActions {
         // 4. Update or clear dimmer overlay based on brightness mode
         // At 100% (max brightness), the mask is completely removed to protect screenshots and HDR/Dolby Vision playback!
         if (level >= 100) {
-            removeGlobalDimmer();
-        } else if (level <= 0 || Prefs.isBrightnessModeOverlay(c)) {
+            removeGlobalDimmerNow();
+        } else if (level <= 0 || overlayMode) {
             updateGlobalDimmer(c, level, ensureDimmerTop);
         } else {
-            removeGlobalDimmer();
+            removeGlobalDimmerNow();
         }
     }
 
     /** Ensures the dimmer overlay stays above any newly attached Home/Watch overlay. */
     public static void ensureDimmerOnTop(final Context c) {
         if (c == null) return;
+        final Context app = c.getApplicationContext();
+        final long myEpoch = dimmerEpoch;
         Runnable task = new Runnable() {
             @Override
             public void run() {
-                int level = Prefs.screenBrightness(c);
-                if (level >= 100) {
-                    removeGlobalDimmer();
-                } else if (level <= 0 || Prefs.isBrightnessModeOverlay(c)) {
-                    updateGlobalDimmer(c, level, true);
+                int level = Prefs.screenBrightness(app);
+                if (level >= 100 || myEpoch != dimmerEpoch) {
+                    if (level >= 100) removeGlobalDimmerNow();
+                    return;
+                }
+                if (level <= 0 || Prefs.isBrightnessModeOverlay(app)) {
+                    updateGlobalDimmer(app, level, true);
                 } else {
-                    removeGlobalDimmer();
+                    removeGlobalDimmerNow();
                 }
             }
         };
@@ -927,44 +984,106 @@ public final class RemoteActions {
     /** Lightweight check: restores dimmer only if missing or detached from WindowManager. */
     public static void ensureDimmerAttached(Context c) {
         if (c == null) return;
-        int level = Prefs.screenBrightness(c);
-        if (level < 100 && (level <= 0 || Prefs.isBrightnessModeOverlay(c))) {
-            if (!isViewAttached(dimmerView)) {
-                updateGlobalDimmer(c, level, true);
+        final Context app = c.getApplicationContext();
+        final long myEpoch = dimmerEpoch;
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                int level = Prefs.screenBrightness(app);
+                if (level < 100 && myEpoch == dimmerEpoch
+                        && (level <= 0 || Prefs.isBrightnessModeOverlay(app))) {
+                    // Check getParent() != null instead of isAttachedToWindow(): right after
+                    // wm.addView(), isAttachedToWindow() stays false until the next frame
+                    // traversal, which otherwise orphaned the newly added dimmer and stacked another!
+                    if (!isWindowAdded(dimmerView)) {
+                        updateGlobalDimmer(app, level, true);
+                    }
+                } else if (level >= 100 && (!ACTIVE_DIMMERS.isEmpty() || dimmerView != null)) {
+                    removeGlobalDimmerNow();
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
+    private static boolean isWindowAdded(View v) {
+        return v != null && v.getParent() != null;
+    }
+
+    private static boolean detachFromWindowManager(View v, WindowManager wm) {
+        if (v == null || v.getParent() == null || wm == null) return v == null || v.getParent() == null;
+        try {
+            wm.removeViewImmediate(v);
+        } catch (IllegalArgumentException ignored) {
+            // Not attached to this WindowManager instance
+        } catch (Throwable t) {
+            try { wm.removeView(v); } catch (Throwable ignored) { }
+        }
+        return v.getParent() == null;
+    }
+
+    private static boolean detachDimmerView(View v, WindowManager wm) {
+        if (v == null) return true;
+        try {
+            v.setVisibility(View.GONE);
+            if (!detachFromWindowManager(v, wm)) {
+                Context[] fallbacks = new Context[] {
+                        HomeRedirectService.getInstance(),
+                        HomeWatchService.getInstance(),
+                        HomeRedirectService.getLiveActivity(),
+                        activeContext
+                };
+                for (int i = 0; i < fallbacks.length && v.getParent() != null; i++) {
+                    if (fallbacks[i] == null) continue;
+                    WindowManager fwm = (WindowManager) fallbacks[i].getSystemService(Context.WINDOW_SERVICE);
+                    detachFromWindowManager(v, fwm);
+                }
+            }
+            ViewParent parent = v.getParent();
+            if (parent instanceof ViewGroup) {
+                ((ViewGroup) parent).removeView(v);
+            }
+        } catch (Throwable ignored) { }
+        return v.getParent() == null;
+    }
+
+    private static void clearAllDimmerViews() {
+        for (int i = ACTIVE_DIMMERS.size() - 1; i >= 0; i--) {
+            DimmerEntry entry = ACTIVE_DIMMERS.get(i);
+            if (detachDimmerView(entry.view, entry.wm)) {
+                ACTIVE_DIMMERS.remove(i);
+            }
+        }
+        if (dimmerView != null) {
+            if (detachDimmerView(dimmerView, null)) {
+                dimmerView = null;
             }
         }
     }
 
-    private static boolean isViewAttached(View v) {
-        if (v == null || v.getParent() == null) return false;
-        if (Build.VERSION.SDK_INT >= 19) {
-            return v.isAttachedToWindow();
+    public static void removeGlobalDimmer() {
+        dimmerEpoch++;
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                removeGlobalDimmerNow();
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
         }
-        return true;
     }
 
-    public static void removeGlobalDimmer() {
-        if (dimmerView != null) {
-            try {
-                dimmerView.setVisibility(View.GONE);
-                HomeRedirectService s = HomeRedirectService.getInstance();
-                if (s != null) {
-                    WindowManager wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE);
-                    if (wm != null) {
-                        try {
-                            wm.removeViewImmediate(dimmerView);
-                        } catch (Throwable t) {
-                            try { wm.removeView(dimmerView); } catch (Throwable ignored) { }
-                        }
-                    }
-                }
-                ViewParent parent = dimmerView.getParent();
-                if (parent instanceof ViewGroup) {
-                    ((ViewGroup) parent).removeView(dimmerView);
-                }
-            } catch (Throwable ignored) { }
-            dimmerView = null;
-        }
+    private static void removeGlobalDimmerNow() {
+        clearAllDimmerViews();
+        HomeRedirectService.clearOverlayBrightness();
+        HomeWatchService.clearOverlayBrightness();
 
         // Also ensure active launcher activity window attributes have no override
         MainActivity act = HomeRedirectService.getLiveActivity();
@@ -1203,7 +1322,7 @@ public final class RemoteActions {
         if (wm == null) return;
 
         if (level >= 100) {
-            removeGlobalDimmer();
+            removeGlobalDimmerNow();
             return;
         }
 
@@ -1211,65 +1330,58 @@ public final class RemoteActions {
         int maskPercent = Math.max(0, Math.min(100, 100 - level));
         int alpha = Math.round(maskPercent * 255f / 100f);
 
-        boolean attached = isViewAttached(dimmerView);
-        if (dimmerView != null && !attached) {
-            // Clean up any stale detached reference so it gets recreated cleanly
-            dimmerView = null;
-        }
-
-        if (dimmerView != null && ensureTop) {
-            // Re-stack dimmer above any newly added overlay window (e.g. HomeRedirectService.home.root)
-            try {
-                wm.removeViewImmediate(dimmerView);
-            } catch (Throwable t) {
-                try { wm.removeView(dimmerView); } catch (Throwable ignored) { }
-            }
-            dimmerView = null;
-        }
-
-        if (dimmerView == null) {
-            dimmerView = new View(s);
-            dimmerView.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
-            int[] types = (Build.VERSION.SDK_INT >= 26)
-                    ? new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY }
-                    : new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                                 WindowManager.LayoutParams.TYPE_SYSTEM_ALERT };
-            boolean added = false;
-            for (int i = 0; i < types.length; i++) {
-                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        types[i],
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                        PixelFormat.TRANSLUCENT);
-                try {
-                    wm.addView(dimmerView, lp);
-                    added = true;
-                    break;
-                } catch (Throwable t) {
-                    Log.w(TAG, "add global dimmer type " + types[i] + " failed: " + t);
-                    try { wm.removeViewImmediate(dimmerView); } catch (Throwable ignored) { }
-                }
-            }
-            if (!added) {
-                dimmerView = null;
-                return;
-            }
-            // Keep HUD visible above dimmer if currently on screen
-            if (isViewAttached(hudView)) {
-                try {
-                    WindowManager.LayoutParams hudLp = (WindowManager.LayoutParams) hudView.getLayoutParams();
-                    wm.removeViewImmediate(hudView);
-                    wm.addView(hudView, hudLp);
-                } catch (Throwable ignored) { }
-            }
-        } else {
+        boolean windowAdded = isWindowAdded(dimmerView);
+        if (windowAdded && !ensureTop && ACTIVE_DIMMERS.size() <= 1) {
             dimmerView.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
             dimmerView.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        // Always remove all existing dimmer views before creating/re-stacking a single one,
+        // so multiple dimmer layers can never accumulate in WindowManager.
+        clearAllDimmerViews();
+
+        View v = new View(s);
+        v.setBackgroundColor(Color.argb(alpha, 0, 0, 0));
+        int[] types = (Build.VERSION.SDK_INT >= 26)
+                ? new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY }
+                : new int[]{ WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                             WindowManager.LayoutParams.TYPE_SYSTEM_ALERT };
+        boolean added = false;
+        for (int i = 0; i < types.length; i++) {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    types[i],
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            try {
+                wm.addView(v, lp);
+                added = true;
+                break;
+            } catch (Throwable t) {
+                Log.w(TAG, "add global dimmer type " + types[i] + " failed: " + t);
+                detachDimmerView(v, wm);
+            }
+        }
+        if (!added) {
+            return;
+        }
+        dimmerView = v;
+        ACTIVE_DIMMERS.add(new DimmerEntry(v, wm));
+
+        // Keep HUD visible above dimmer if currently on screen
+        if (hudView != null && hudView.getParent() != null
+                && hudView.getLayoutParams() instanceof WindowManager.LayoutParams) {
+            try {
+                WindowManager.LayoutParams hudLp = (WindowManager.LayoutParams) hudView.getLayoutParams();
+                wm.removeViewImmediate(hudView);
+                wm.addView(hudView, hudLp);
+            } catch (Throwable ignored) { }
         }
     }
 
@@ -1306,7 +1418,10 @@ public final class RemoteActions {
         WindowManager wm = (WindowManager) s.getSystemService(Context.WINDOW_SERVICE);
         if (wm == null) return;
 
-        if (hudView == null) {
+        if (hudView != null && !(hudView.getLayoutParams() instanceof WindowManager.LayoutParams)) {
+            hideHud();
+        }
+        if (hudView == null || hudView.getParent() == null) {
             hudView = createHudView(s);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
