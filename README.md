@@ -70,7 +70,7 @@ they are under Settings → Home screen → Design, and Settings → Background.
   default. **Dock** puts the first of your TV apps on a band at the bottom of the first
   screen, with a glow in the selected app's colour and everything else in one grid below;
   the clock and Settings sit in a bar at the top. **Tiles in the dock** sets how many it
-  holds, from 2 to 8.
+  holds, from 1 to 8.
 - **The Home button comes here.** Pressing Home opens Homestead in about 170 ms instead of
   Amazon's home screen.
 - **HDMI and Composite inputs as tiles**, so switching source is one press from home.
@@ -100,7 +100,7 @@ they are under Settings → Home screen → Design, and Settings → Background.
   Bluetooth, Applications, My Fire TV, Display mirroring, Equipment control, Help and the
   rest, each opened straight from Homestead where the TV allows it, with optional shortcuts
   to them on the home screen or in a bar at the top.
-- **In English, French, German, Spanish or Traditional Chinese**, following the TV's language, or pick one under
+- **In English, French, German, Spanish, Brazilian Portuguese or Traditional Chinese**, following the TV's language, or pick one under
   Settings → Language.
 - **Settings opens over the home screen**, so changes to the background, columns, clock and
   sections show behind it as you make them. Larger pages explain the selected row beside
@@ -220,6 +220,13 @@ The first two commands switch the Home button on; the first replaces any other
 accessibility service you have switched on. The first grant lets TV Health change settings
 from the remote. The second lets Homestead catch the Home press early, so Amazon's home
 screen does not flash first, and makes Home work while Amazon's home screen is showing.
+On Fire OS 14, which switches the Home button off again until Homestead is allowed
+restricted settings, run this before the other commands:
+
+```sh
+adb shell appops set com.homestead.launcher ACCESS_RESTRICTED_SETTINGS allow
+```
+
 On Fire OS 6, which refuses the accessibility service, also run
 
 ```sh
