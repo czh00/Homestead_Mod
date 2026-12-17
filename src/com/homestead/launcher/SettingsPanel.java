@@ -100,6 +100,16 @@ public final class SettingsPanel {
 
         p.addHeader(c.getString(R.string.set_remote));
 
+        final Panel.Row remote = p.addRow(c.getString(R.string.set_remote),
+                c.getString(R.string.set_remote_summary), null).opens();
+        remote.setValueColor(0xFF8FA3B8);
+        remote.setHelp(c.getString(R.string.set_remote_help));
+        remote.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                host.showPanel(buildRemote(c, host));
+            }
+        });
+
         final Panel.Row cornerGuardRow = p.addRow(c.getString(R.string.set_corner_guard),
                 CornerGuard.modeLabel(c), null).opens();
         cornerGuardRow.setValueColor(0xFF8FA3B8);
@@ -124,16 +134,6 @@ public final class SettingsPanel {
         cornerGuardAppsRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 host.showPanel(CornerGuard.buildAppPicker(c, host, refreshCornerGuard));
-            }
-        });
-
-        final Panel.Row remote = p.addRow(c.getString(R.string.set_remote),
-                c.getString(R.string.set_remote_summary), null).opens();
-        remote.setValueColor(0xFF8FA3B8);
-        remote.setHelp(c.getString(R.string.set_remote_help));
-        remote.cell.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                host.showPanel(buildRemote(c, host));
             }
         });
 

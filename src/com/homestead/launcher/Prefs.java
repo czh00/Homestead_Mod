@@ -792,6 +792,7 @@ public final class Prefs {
     // ------------------------------------------------------------ corner guard (OLED burn-in)
 
     public static int cornerGuardMode(Context c) { return sp(c).getInt(K_CORNER_MODE, CORNER_MODE_OFF); }
+    public static boolean hasExplicitCornerGuardMode(Context c) { return sp(c).contains(K_CORNER_MODE); }
     public static void setCornerGuardMode(Context c, int mode) {
         sp(c).edit().putInt(K_CORNER_MODE, Math.max(0, Math.min(2, mode))).apply();
     }

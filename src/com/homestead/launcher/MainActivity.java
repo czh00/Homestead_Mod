@@ -281,6 +281,12 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        CornerGuard.sync(this);
+    }
+
+    @Override
     public void onBackPressed() {
         // A panel takes Back first; otherwise this is home and Back does nothing.
         if (home != null && home.isPanelOpen()) { home.closePanel(); return; }

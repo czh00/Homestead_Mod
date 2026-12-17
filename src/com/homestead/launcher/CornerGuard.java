@@ -81,23 +81,40 @@ public final class CornerGuard {
         public void run() {
             Context c = appCtx;
             if (c == null || !shouldShow(c) || previewing) {
-                pulseVisible = false;
+                removeAllNow();
                 return;
             }
             int interval = Prefs.cornerGuardIntervalSec(c);
             if (interval <= 0) {
                 pulseVisible = true;
-                applyPatchVisibility(true);
+                activeIntervalSec = interval;
+                renderPatches(c, true);
                 return;
             }
             pulseVisible = !pulseVisible;
-            applyPatchVisibility(pulseVisible);
-            long delay = pulseVisible ? PULSE_SHOW_MS : (interval * 1000L);
-            MAIN.postDelayed(this, delay);
+            if (pulseVisible) {
+                // Re-attach fresh overlay windows on each pulse so Fire OS / Android TV
+                // never loses the surface or drops below hardware video layers after GONE->VISIBLE.
+                renderPatches(c, true);
+                MAIN.postDelayed(this, PULSE_SHOW_MS);
+            } else {
+                detachAllPatchViews();
+                MAIN.postDelayed(this, interval * 1000L);
+            }
         }
     };
 
     private CornerGuard() { }
+
+    private static boolean isTransientOverlayPackage(String pkg, String cls) {
+        if (pkg == null || pkg.isEmpty()) return true;
+        if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return true;
+        String lower = pkg.toLowerCase(java.util.Locale.US);
+        if (lower.endsWith(".ime") || lower.contains("inputmethod") || lower.contains("keyboard")) {
+            return true;
+        }
+        return false;
+    }
 
     public static void onForegroundChanged(final Context c, final String pkg, final String cls,
                                            final boolean isHomeOverlayUp) {
@@ -106,15 +123,19 @@ public final class CornerGuard {
         MAIN.post(new Runnable() {
             @Override
             public void run() {
+                homeOverlayUp = isHomeOverlayUp;
+                if (isTransientOverlayPackage(pkg, cls)) {
+                    syncNow(app);
+                    return;
+                }
                 String self = app.getPackageName();
                 boolean isHomePkg = self.equals(pkg) && (cls == null || !cls.endsWith("HdmiActivity"));
-                if (pkg != null && !isHomePkg && !pkg.equals(lastNonHomePkg)) {
+                if (!isHomePkg && !pkg.equals(lastNonHomePkg)) {
                     lastNonHomePkg = pkg;
                     manualOverride = null;
                 }
                 foregroundPkg = pkg;
                 foregroundCls = cls;
-                homeOverlayUp = isHomeOverlayUp;
                 syncNow(app);
             }
         });
@@ -208,19 +229,46 @@ public final class CornerGuard {
             removeAllNow();
             return;
         }
+        int interval = Prefs.cornerGuardIntervalSec(c);
+        boolean needSchedule = !guardActive || activeIntervalSec != interval;
+
+        if (previewing || interval <= 0) {
+            MAIN.removeCallbacks(PULSE_TICK);
+            pulseVisible = true;
+            activeIntervalSec = interval;
+            guardActive = renderPatches(c, false);
+            return;
+        }
+
+        if (needSchedule) {
+            MAIN.removeCallbacks(PULSE_TICK);
+            pulseVisible = true;
+            activeIntervalSec = interval;
+            guardActive = renderPatches(c, true);
+            if (guardActive) {
+                MAIN.postDelayed(PULSE_TICK, PULSE_SHOW_MS);
+            } else {
+                activeIntervalSec = -1;
+            }
+        } else if (pulseVisible) {
+            renderPatches(c, false);
+        }
+    }
+
+    private static boolean renderPatches(Context c, boolean recreateForTop) {
         HomeRedirectService s = HomeRedirectService.getInstance();
         Context hostCtx = s != null ? s : HomeWatchService.getInstance();
         if (hostCtx == null) {
-            removeAllNow();
-            return;
+            detachAllPatchViews();
+            return false;
         }
         WindowManager wm = (WindowManager) hostCtx.getSystemService(Context.WINDOW_SERVICE);
         if (wm == null) {
-            removeAllNow();
-            return;
+            detachAllPatchViews();
+            return false;
         }
         if (patchWm != null && patchWm != wm) {
-            removeAllNow();
+            detachAllPatchViews();
         }
         patchWm = wm;
 
@@ -230,16 +278,12 @@ public final class CornerGuard {
         int alpha = Math.round(Prefs.cornerGuardOpacityPct(c) * 255f / 100f);
         int style = Prefs.cornerGuardStyle(c);
         int corners = Prefs.cornerGuardCorners(c);
-        int interval = Prefs.cornerGuardIntervalSec(c);
 
         boolean[] want = new boolean[4];
         want[TOP_LEFT] = (corners == Prefs.CORNERS_TOP_BOTH || corners == Prefs.CORNERS_TOP_LEFT || corners == Prefs.CORNERS_ALL);
         want[TOP_RIGHT] = (corners == Prefs.CORNERS_TOP_BOTH || corners == Prefs.CORNERS_TOP_RIGHT || corners == Prefs.CORNERS_ALL);
         want[BOTTOM_LEFT] = (corners == Prefs.CORNERS_ALL);
         want[BOTTOM_RIGHT] = (corners == Prefs.CORNERS_ALL);
-
-        boolean needSchedule = !guardActive || activeIntervalSec != interval;
-        boolean showNow = previewing || interval == 0 || (needSchedule ? true : pulseVisible);
 
         boolean anyAttached = false;
         for (int i = 0; i < 4; i++) {
@@ -248,9 +292,9 @@ public final class CornerGuard {
                 continue;
             }
             CornerPatchView v = PATCHES[i];
-            if (v != null && v.getParent() != null) {
+            if (!recreateForTop && v != null && v.getParent() != null) {
                 v.configure(i, alpha, style);
-                v.setVisibility(showNow ? View.VISIBLE : View.GONE);
+                v.setVisibility(View.VISIBLE);
                 WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
                 if (lp.width != w || lp.height != h) {
                     lp.width = w;
@@ -263,41 +307,12 @@ public final class CornerGuard {
 
             detachPatch(i);
             v = new CornerPatchView(hostCtx, i, alpha, style);
-            v.setVisibility(showNow ? View.VISIBLE : View.GONE);
             if (attachPatch(wm, v, i, w, h)) {
                 PATCHES[i] = v;
                 anyAttached = true;
             }
         }
-
-        guardActive = anyAttached;
-        if (!anyAttached) {
-            MAIN.removeCallbacks(PULSE_TICK);
-            activeIntervalSec = -1;
-            return;
-        }
-
-        if (previewing || interval <= 0) {
-            MAIN.removeCallbacks(PULSE_TICK);
-            pulseVisible = true;
-            activeIntervalSec = interval;
-            applyPatchVisibility(true);
-        } else if (needSchedule) {
-            MAIN.removeCallbacks(PULSE_TICK);
-            pulseVisible = true;
-            activeIntervalSec = interval;
-            applyPatchVisibility(true);
-            MAIN.postDelayed(PULSE_TICK, PULSE_SHOW_MS);
-        }
-    }
-
-    private static void applyPatchVisibility(boolean visible) {
-        int vis = visible ? View.VISIBLE : View.GONE;
-        for (int i = 0; i < 4; i++) {
-            if (PATCHES[i] != null) {
-                PATCHES[i].setVisibility(vis);
-            }
-        }
+        return anyAttached;
     }
 
     private static boolean attachPatch(WindowManager wm, CornerPatchView v, int corner, int w, int h) {
@@ -355,12 +370,16 @@ public final class CornerGuard {
         } catch (Throwable ignored) { }
     }
 
-    private static void removeAllNow() {
-        MAIN.removeCallbacks(PULSE_TICK);
+    private static void detachAllPatchViews() {
         for (int i = 0; i < 4; i++) {
             detachPatch(i);
         }
         patchWm = null;
+    }
+
+    private static void removeAllNow() {
+        MAIN.removeCallbacks(PULSE_TICK);
+        detachAllPatchViews();
         guardActive = false;
         pulseVisible = false;
         activeIntervalSec = -1;
@@ -521,6 +540,13 @@ public final class CornerGuard {
                 : c.getString(R.string.cg_style_soft);
     }
 
+    private static void autoEnableIfUnset(Context c, boolean forceWhenOff) {
+        int cur = Prefs.cornerGuardMode(c);
+        if (cur == Prefs.CORNER_MODE_OFF && (forceWhenOff || !Prefs.hasExplicitCornerGuardMode(c))) {
+            Prefs.setCornerGuardMode(c, Prefs.CORNER_MODE_AUTO);
+        }
+    }
+
     public static View buildPanel(final Context c, final SettingsPanel.Host host, final Runnable onChanged) {
         final Panel p = new Panel(c, c.getString(R.string.set_corner_guard),
                 c.getString(R.string.cg_sub), Panel.SHEET);
@@ -553,6 +579,13 @@ public final class CornerGuard {
             }
         });
 
+        final Runnable syncModeLabel = new Runnable() {
+            @Override
+            public void run() {
+                modeRow.setValue(modeLabel(c));
+            }
+        };
+
         final Panel.Row appsRow = p.addRow(c.getString(R.string.cg_apps), appsSummary(c), null).opens();
         appsRow.setValueColor(0xFF8FA3B8);
         appsRow.setHelp(c.getString(R.string.cg_apps_help));
@@ -560,6 +593,7 @@ public final class CornerGuard {
             @Override
             public void run() {
                 appsRow.setValue(appsSummary(c));
+                syncModeLabel.run();
                 if (onChanged != null) onChanged.run();
             }
         };
@@ -575,7 +609,13 @@ public final class CornerGuard {
         final Runnable refreshInterval = new Runnable() {
             @Override
             public void run() {
+                if (Prefs.cornerGuardIntervalSec(c) > 0) {
+                    autoEnableIfUnset(c, true);
+                } else {
+                    autoEnableIfUnset(c, false);
+                }
                 intervalRow.setValue(intervalLabel(c));
+                syncModeLabel.run();
                 sync(c);
                 if (onChanged != null) onChanged.run();
             }
@@ -609,8 +649,11 @@ public final class CornerGuard {
             public void onClick(View v) {
                 int next = (Prefs.cornerGuardCorners(c) + 1) % 4;
                 Prefs.setCornerGuardCorners(c, next);
+                autoEnableIfUnset(c, false);
                 posRow.setValue(cornersLabel(c));
+                syncModeLabel.run();
                 sync(c);
+                if (onChanged != null) onChanged.run();
             }
         });
 
@@ -622,8 +665,11 @@ public final class CornerGuard {
                 int next = Prefs.cornerGuardStyle(c) == Prefs.CORNER_STYLE_SOFT
                         ? Prefs.CORNER_STYLE_SOLID : Prefs.CORNER_STYLE_SOFT;
                 Prefs.setCornerGuardStyle(c, next);
+                autoEnableIfUnset(c, false);
                 styleRow.setValue(styleLabel(c));
+                syncModeLabel.run();
                 sync(c);
+                if (onChanged != null) onChanged.run();
             }
         });
 
@@ -640,8 +686,11 @@ public final class CornerGuard {
                     if (widths[i] > cur) { next = widths[i]; break; }
                 }
                 Prefs.setCornerGuardWidthPct(c, next);
+                autoEnableIfUnset(c, false);
                 widthRow.setValue(next + "%");
+                syncModeLabel.run();
                 sync(c);
+                if (onChanged != null) onChanged.run();
             }
         });
         widthRow.cell.setOnKeyListener(new View.OnKeyListener() {
@@ -652,8 +701,11 @@ public final class CornerGuard {
                     int next = Math.max(8, Math.min(34,
                             Prefs.cornerGuardWidthPct(c) + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1)));
                     Prefs.setCornerGuardWidthPct(c, next);
+                    autoEnableIfUnset(c, false);
                     widthRow.setValue(next + "%");
+                    syncModeLabel.run();
                     sync(c);
+                    if (onChanged != null) onChanged.run();
                 }
                 return true;
             }
@@ -672,8 +724,11 @@ public final class CornerGuard {
                     if (heights[i] > cur) { next = heights[i]; break; }
                 }
                 Prefs.setCornerGuardHeightPct(c, next);
+                autoEnableIfUnset(c, false);
                 heightRow.setValue(next + "%");
+                syncModeLabel.run();
                 sync(c);
+                if (onChanged != null) onChanged.run();
             }
         });
         heightRow.cell.setOnKeyListener(new View.OnKeyListener() {
@@ -684,8 +739,11 @@ public final class CornerGuard {
                     int next = Math.max(6, Math.min(22,
                             Prefs.cornerGuardHeightPct(c) + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1)));
                     Prefs.setCornerGuardHeightPct(c, next);
+                    autoEnableIfUnset(c, false);
                     heightRow.setValue(next + "%");
+                    syncModeLabel.run();
                     sync(c);
+                    if (onChanged != null) onChanged.run();
                 }
                 return true;
             }
@@ -707,8 +765,11 @@ public final class CornerGuard {
                     }
                 }
                 Prefs.setCornerGuardOpacityPct(c, next);
+                autoEnableIfUnset(c, false);
                 opacityRow.setValue(next + "%");
+                syncModeLabel.run();
                 sync(c);
+                if (onChanged != null) onChanged.run();
             }
         });
 
@@ -846,6 +907,7 @@ public final class CornerGuard {
                 @Override
                 public void onClick(View v) {
                     boolean nowOn = Prefs.toggleCornerGuardApp(c, pkg);
+                    if (nowOn) autoEnableIfUnset(c, true);
                     row.setValue(c.getString(nowOn ? R.string.v_on : R.string.v_off));
                     sync(c);
                     if (onChanged != null) onChanged.run();
@@ -862,6 +924,7 @@ public final class CornerGuard {
                 Set<String> current = Prefs.cornerGuardApps(c);
                 current.addAll(bili);
                 Prefs.setCornerGuardApps(c, current);
+                if (!bili.isEmpty()) autoEnableIfUnset(c, true);
                 for (int i = 0; i < rowPkgs.size(); i++) {
                     boolean on = current.contains(rowPkgs.get(i));
                     appRows.get(i).setValue(c.getString(on ? R.string.v_on : R.string.v_off));
