@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.homestead.launcher"
-    android:versionCode="110" android:versionName="2.11.1">
+    android:versionCode="111" android:versionName="2.12.2">
 
   <!-- Optional: last-used times for app sorting, when granted. -->
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
@@ -111,6 +111,13 @@
          and is write-only. -->
     <provider android:name=".BackgroundProvider"
               android:authorities="com.homestead.launcher.background"
+              android:exported="true"/>
+
+    <!-- Resets a forgotten PIN lock from "adb shell content delete". Exported so the shell
+         can reach it; the provider refuses every caller except the shell user and root,
+         and nothing can be read through it. -->
+    <provider android:name=".PinResetProvider"
+              android:authorities="com.homestead.launcher.pin"
               android:exported="true"/>
 
     <!-- Open our launcher at boot instead of Amazon's -->

@@ -80,8 +80,28 @@ public final class Prefs {
     private static final String K_BRIGHTNESS_MODE = "brightness_mode";
     private static final String K_CUSTOM_KEY_CODES = "custom_key_codes";
     private static final String K_QUICK_APPS = "quick_apps";
+    private static final String K_CORNER_MODE = "corner_guard_mode";
+    private static final String K_CORNER_CORNERS = "corner_guard_corners";
+    private static final String K_CORNER_WIDTH = "corner_guard_width";
+    private static final String K_CORNER_HEIGHT = "corner_guard_height";
+    private static final String K_CORNER_OPACITY = "corner_guard_opacity";
+    private static final String K_CORNER_STYLE = "corner_guard_style";
+    private static final String K_CORNER_APPS = "corner_guard_apps";
+    private static final String K_CORNER_APPS_INIT = "corner_guard_apps_init";
     public static final String BRIGHTNESS_MODE_SYSTEM = "system";
     public static final String BRIGHTNESS_MODE_OVERLAY = "overlay";
+
+    public static final int CORNER_MODE_OFF = 0;
+    public static final int CORNER_MODE_AUTO = 1;
+    public static final int CORNER_MODE_ALWAYS = 2;
+
+    public static final int CORNERS_TOP_BOTH = 0;
+    public static final int CORNERS_TOP_LEFT = 1;
+    public static final int CORNERS_TOP_RIGHT = 2;
+    public static final int CORNERS_ALL = 3;
+
+    public static final int CORNER_STYLE_SOFT = 0;
+    public static final int CORNER_STYLE_SOLID = 1;
 
     public static final int SORT_LAST_USED = 0;
     public static final int SORT_ALPHA = 1;
@@ -766,5 +786,106 @@ public final class Prefs {
     public static String weatherCity(Context c) { return sp(c).getString(K_WEATHER_CITY, ""); }
     public static void setWeatherCity(Context c, String v) {
         sp(c).edit().putString(K_WEATHER_CITY, v == null ? "" : v.trim()).apply();
+    }
+
+    // ------------------------------------------------------------ corner guard (OLED burn-in)
+
+    public static int cornerGuardMode(Context c) { return sp(c).getInt(K_CORNER_MODE, CORNER_MODE_OFF); }
+    public static void setCornerGuardMode(Context c, int mode) {
+        sp(c).edit().putInt(K_CORNER_MODE, Math.max(0, Math.min(2, mode))).apply();
+    }
+
+    public static int cornerGuardCorners(Context c) { return sp(c).getInt(K_CORNER_CORNERS, CORNERS_TOP_BOTH); }
+    public static void setCornerGuardCorners(Context c, int corners) {
+        sp(c).edit().putInt(K_CORNER_CORNERS, Math.max(0, Math.min(3, corners))).apply();
+    }
+
+    public static int cornerGuardWidthPct(Context c) { return sp(c).getInt(K_CORNER_WIDTH, 16); }
+    public static void setCornerGuardWidthPct(Context c, int pct) {
+        sp(c).edit().putInt(K_CORNER_WIDTH, Math.max(8, Math.min(30, pct))).apply();
+    }
+
+    public static int cornerGuardHeightPct(Context c) { return sp(c).getInt(K_CORNER_HEIGHT, 10); }
+    public static void setCornerGuardHeightPct(Context c, int pct) {
+        sp(c).edit().putInt(K_CORNER_HEIGHT, Math.max(6, Math.min(20, pct))).apply();
+    }
+
+    public static int cornerGuardOpacityPct(Context c) { return sp(c).getInt(K_CORNER_OPACITY, 100); }
+    public static void setCornerGuardOpacityPct(Context c, int pct) {
+        sp(c).edit().putInt(K_CORNER_OPACITY, Math.max(50, Math.min(100, pct))).apply();
+    }
+
+    public static int cornerGuardStyle(Context c) { return sp(c).getInt(K_CORNER_STYLE, CORNER_STYLE_SOFT); }
+    public static void setCornerGuardStyle(Context c, int style) {
+        sp(c).edit().putInt(K_CORNER_STYLE, style == CORNER_STYLE_SOLID ? CORNER_STYLE_SOLID : CORNER_STYLE_SOFT).apply();
+    }
+
+    public static boolean isBilibiliLikePackage(String pkg, String label) {
+        String p = pkg == null ? "" : pkg.toLowerCase(java.util.Locale.US);
+        String l = label == null ? "" : label.toLowerCase(java.util.Locale.US);
+        return p.contains("bili") || p.contains("xiaodianshi") || p.contains("bbll")
+                || p.contains("danmaku") || p.contains("bstar")
+                || l.contains("bilibili") || l.contains("bbll")
+                || l.contains("哔哩") || l.contains("嗶哩")
+                || l.contains("小电视") || l.contains("小電視")
+                || l.contains("b站");
+    }
+
+    public static Set<String> cornerGuardApps(Context c) {
+        SharedPreferences p = sp(c);
+        if (!p.getBoolean(K_CORNER_APPS_INIT, false)) {
+            Set<String> defaults = detectBilibiliPackages(c);
+            p.edit().putStringSet(K_CORNER_APPS, defaults).putBoolean(K_CORNER_APPS_INIT, true).apply();
+            return defaults;
+        }
+        return new HashSet<String>(p.getStringSet(K_CORNER_APPS, Collections.<String>emptySet()));
+    }
+
+    public static boolean isCornerGuardApp(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        return cornerGuardApps(c).contains(pkg);
+    }
+
+    public static boolean toggleCornerGuardApp(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        Set<String> set = cornerGuardApps(c);
+        boolean added;
+        if (set.contains(pkg)) {
+            set.remove(pkg);
+            added = false;
+        } else {
+            set.add(pkg);
+            added = true;
+        }
+        sp(c).edit().putStringSet(K_CORNER_APPS, set).putBoolean(K_CORNER_APPS_INIT, true).apply();
+        return added;
+    }
+
+    public static void setCornerGuardApps(Context c, Set<String> pkgs) {
+        Set<String> copy = pkgs == null ? new HashSet<String>() : new HashSet<String>(pkgs);
+        sp(c).edit().putStringSet(K_CORNER_APPS, copy).putBoolean(K_CORNER_APPS_INIT, true).apply();
+    }
+
+    public static Set<String> detectBilibiliPackages(Context c) {
+        Set<String> found = new HashSet<String>();
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);
+            if (apps != null) {
+                for (int i = 0; i < apps.size(); i++) {
+                    android.content.pm.ApplicationInfo ai = apps.get(i);
+                    if (ai == null || ai.packageName == null) continue;
+                    String label = "";
+                    try {
+                        CharSequence cs = pm.getApplicationLabel(ai);
+                        if (cs != null) label = cs.toString();
+                    } catch (Throwable ignored) { }
+                    if (isBilibiliLikePackage(ai.packageName, label)) {
+                        found.add(ai.packageName);
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return found;
     }
 }

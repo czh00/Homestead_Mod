@@ -213,6 +213,8 @@ public final class OverlayPanelHost {
                     host.closePanel();
                 }
             });
+        } else if ("corner_guard".equals(panelType)) {
+            return CornerGuard.buildPanel(c, host, null);
         }
         return SettingsPanel.build(c, host);
     }

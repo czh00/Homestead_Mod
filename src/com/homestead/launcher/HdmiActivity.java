@@ -180,6 +180,7 @@ public class HdmiActivity extends Activity {
         // volume 0: TvView only sends one once it has been set.
         tvView.setStreamVolume(1.0f);
         requestAudioFocus();
+        CornerGuard.onForegroundChanged(this, getPackageName(), HdmiActivity.class.getName(), false);
         try {
             tvView.tune(inputId, TvContract.buildChannelUriForPassthroughInput(inputId));
             handler.postDelayed(timeout, TUNE_TIMEOUT_MS);
@@ -262,6 +263,7 @@ public class HdmiActivity extends Activity {
         try { if (tvView != null) tvView.reset(); } catch (Throwable t) { }
         abandonAudioFocus();
         keepAwake(false);
+        CornerGuard.sync(this);
     }
 
     /**

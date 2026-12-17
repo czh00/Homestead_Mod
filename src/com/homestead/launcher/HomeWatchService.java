@@ -314,6 +314,7 @@ public class HomeWatchService extends Service {
             if (bright < 100) {
                 RemoteActions.ensureDimmerOnTop(this);
             }
+            CornerGuard.onHomeOverlayChanged(this, true);
             home.closePanels();
             // Settings changed in the activity's grid would otherwise show here only later.
             home.syncOrder();
@@ -468,6 +469,7 @@ public class HomeWatchService extends Service {
         } else {
             RemoteActions.removeGlobalDimmer();
         }
+        CornerGuard.onHomeOverlayChanged(this, false);
     }
 
     /** Push the overlay's live selection and open page into the activity before it lifts. */

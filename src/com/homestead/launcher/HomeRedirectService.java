@@ -495,6 +495,7 @@ public class HomeRedirectService extends AccessibilityService {
         } else {
             RemoteActions.removeGlobalDimmer();
         }
+        CornerGuard.sync(this);
         Log.i(TAG, "HomeRedirectService connected");
     }
 
@@ -557,6 +558,7 @@ public class HomeRedirectService extends AccessibilityService {
         OverlayPanelHost.dismiss();
         InfoHud.hide();
         RemoteActions.removeGlobalDimmer();
+        CornerGuard.removeAll();
         try { unregisterReceiver(pkgs); } catch (Throwable t) { }
         try { if (tvInputs != null) tvInputs.unregisterCallback(inputWatch); } catch (Throwable t) { }
         handler.removeCallbacks(pkgReload);
@@ -619,6 +621,7 @@ public class HomeRedirectService extends AccessibilityService {
             if (Prefs.screenBrightness(this) < 100) {
                 RemoteActions.ensureDimmerOnTop(this);
             }
+            CornerGuard.onHomeOverlayChanged(this, true);
             home.closePanels();
             // Settings changed in the activity's grid (columns, sections, hidden tiles...)
             // would otherwise show here only after a restart.
@@ -819,6 +822,7 @@ public class HomeRedirectService extends AccessibilityService {
         } else {
             RemoteActions.removeGlobalDimmer();
         }
+        CornerGuard.onHomeOverlayChanged(this, false);
     }
 
     // ---------------------------------------------------------------- events
@@ -840,7 +844,10 @@ public class HomeRedirectService extends AccessibilityService {
             if (c == null || !c.toString().endsWith("Activity")) return;
         }
         lastForeground = p.toString();
+        CharSequence clsSeq = e.getClassName();
         RemoteActions.ensureDimmerAttached(this);
+        CornerGuard.onForegroundChanged(this, lastForeground,
+                clsSeq != null ? clsSeq.toString() : null, attached != null);
 
         if (isSettingsWindow(p, e.getClassName())) {
             enterSettings("Amazon settings in front");

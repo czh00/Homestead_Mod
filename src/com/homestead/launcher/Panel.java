@@ -294,11 +294,6 @@ public class Panel {
 
     // ---------------------------------------------------------------- building
 
-    public void addView(View v) {
-        column.addView(v);
-        lastRow = null;
-    }
-
     /** A section heading inside the list. */
     public void addHeader(String text) {
         TextView h = text(text.toUpperCase(Locale.US), 11, HEAD);
@@ -379,6 +374,17 @@ public class Panel {
         column.addView(e, lp(dp(2), dp(10)));
         lastRow = null;
         return e;
+    }
+
+    /** A view of the caller's own in the list, such as a number pad, centred in its width. */
+    public void addView(View v) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        p.topMargin = dp(2);
+        p.bottomMargin = dp(10);
+        column.addView(v, p);
+        lastRow = null;
     }
 
     /** Explains every row of the current section that has no explanation of its own. */
@@ -497,8 +503,9 @@ public class Panel {
     }
 
     private boolean isInteractive(View v) {
-        return v != null && (v instanceof RowCell || v instanceof EditText)
-                && v.isAttachedToWindow() && v.getVisibility() == View.VISIBLE && v.isEnabled();
+        return v != null && v != root && owns(v)
+                && v.isFocusable() && v.isAttachedToWindow()
+                && v.getVisibility() == View.VISIBLE && v.isEnabled();
     }
 
     private boolean restoreFocus() {

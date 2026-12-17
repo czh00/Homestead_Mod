@@ -299,11 +299,13 @@ public final class RemoteActions {
         if ("brightness_down".equals(action)) return c.getString(R.string.key_act_bright_down);
         if ("mask_off".equals(action)) return c.getString(R.string.key_act_mask_off);
         if ("mask_100".equals(action)) return c.getString(R.string.key_act_mask_100);
+        if ("corner_guard".equals(action)) return c.getString(R.string.key_act_corner_guard);
         if ("picture_settings".equals(action)) return c.getString(R.string.key_act_picture_settings);
         if ("screen_display".equals(action)) return c.getString(R.string.key_act_screen_display);
         if ("info_hud".equals(action)) return c.getString(R.string.key_act_info_hud);
         if ("set_homestead".equals(action)) return c.getString(R.string.key_act_set_homestead);
         if ("quick_apps".equals(action)) return c.getString(R.string.key_act_quick_apps);
+        if ("set_corner_guard".equals(action)) return c.getString(R.string.key_act_set_corner_guard);
         if ("set_health".equals(action)) return c.getString(R.string.key_act_set_health);
         if ("set_debloat".equals(action)) return c.getString(R.string.key_act_set_debloat);
         if ("set_firetv".equals(action)) return c.getString(R.string.key_act_set_firetv);
@@ -588,6 +590,10 @@ public final class RemoteActions {
             setMask100(c);
             return;
         }
+        if ("corner_guard".equals(action)) {
+            CornerGuard.toggleManual(c);
+            return;
+        }
         if ("picture_settings".equals(action)) {
             openPictureSettings(c);
             return;
@@ -606,6 +612,10 @@ public final class RemoteActions {
         }
         if ("quick_apps".equals(action)) {
             openHomesteadPanel(c, "quick_apps");
+            return;
+        }
+        if ("set_corner_guard".equals(action)) {
+            openHomesteadPanel(c, "corner_guard");
             return;
         }
         if ("set_health".equals(action)) {
@@ -1226,6 +1236,8 @@ public final class RemoteActions {
             grid.showPanel(QuickAppsPanel.buildMenu(c, host, new Runnable() {
                 public void run() { grid.closePanel(); }
             }));
+        } else if ("corner_guard".equals(panelType)) {
+            grid.showPanel(CornerGuard.buildPanel(c, host, null));
         }
     }
 

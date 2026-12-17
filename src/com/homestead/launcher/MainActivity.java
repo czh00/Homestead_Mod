@@ -117,6 +117,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
         } else {
             RemoteActions.removeGlobalDimmer();
         }
+        CornerGuard.sync(this);
     }
 
     public void openPanelDirect(final String panelType) {
@@ -149,6 +150,8 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
                             home.closePanel();
                         }
                     }));
+                } else if ("corner_guard".equals(panelType)) {
+                    home.showPanel(CornerGuard.buildPanel(MainActivity.this, home, null));
                 }
             }
         });
@@ -241,6 +244,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
         } else {
             RemoteActions.removeGlobalDimmer();
         }
+        CornerGuard.sync(this);
 
         Intent curIntent = getIntent();
         if (curIntent != null && curIntent.hasExtra("show_panel")) {
@@ -263,6 +267,7 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
             try { unregisterReceiver(tick); } catch (Throwable t) { }
             receiversOn = false;
         }
+        CornerGuard.sync(this);
     }
 
     @Override public void onPick(AppModel.Item it) { /* activity needs no dismissal */ }
