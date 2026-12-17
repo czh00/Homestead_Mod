@@ -1036,11 +1036,20 @@
   <!-- OLED Corner Watermark Guard -->
   <string name="set_corner_guard">OLED 角落防烙印</string>
   <string name="set_corner_guard_help">在左右上角等固定浮水印位置（例如 Bilibili／雲視聽小電視）覆蓋純黑或柔邊暗色遮罩，避免高亮度靜態 Logo 造成 OLED 烙印。</string>
+  <string name="set_corner_guard_apps">選擇浮水印遮罩 App</string>
+  <string name="set_corner_guard_apps_help">直接挑選要自動套用角落浮水印遮罩的應用程式。</string>
   <string name="cg_sub">遮蔽固定角落浮水印，保護 OLED 螢幕</string>
   <string name="cg_mode">啟用模式</string>
   <string name="cg_mode_auto">自動（指定 App）</string>
   <string name="cg_mode_always">永遠開啟（所有 App 與 HDMI）</string>
   <string name="cg_mode_help">「自動」會在進入已選應用程式（預設自動偵測 Bilibili 相關 App）時開啟遮罩，離開後自動隱藏；「永遠開啟」則在所有 App 與 HDMI 均生效。</string>
+  <string name="cg_interval">遮罩出現間隔</string>
+  <string name="cg_interval_always">0 秒（常開）</string>
+  <string name="cg_interval_fmt">每 %1$d 秒出現 1 秒</string>
+  <string name="cg_interval_help">0 秒為常開；1～60 秒代表每間隔該秒數顯示遮罩 1 秒。可按左右鍵微調 1 秒，或按確認鍵選擇。</string>
+  <string name="cg_interval_plus1">增加 1 秒</string>
+  <string name="cg_interval_minus1">減少 1 秒</string>
+  <string name="cg_interval_presets">快速預設值</string>
   <string name="cg_pos">遮罩位置</string>
   <string name="cg_pos_top_both">左右上角</string>
   <string name="cg_pos_top_left">僅左上角</string>
@@ -1053,14 +1062,16 @@
   <string name="cg_style_help">「柔邊漸層」在最外側保持純黑防烙印、內側邊緣自然羽化融入影片；「實心圓角」則以俐落圓角區塊完全覆蓋。</string>
   <string name="cg_width">遮罩寬度</string>
   <string name="cg_height">遮罩高度</string>
-  <string name="cg_size_help">調整角落遮罩佔螢幕寬／高的比例；停留在此設定頁時會即時顯示預覽範圍。</string>
+  <string name="cg_size_help" formatted="false">預設 22% × 11% 對應 Bilibili 上角浮水印比例；停留此頁可即時預覽範圍，按左右鍵可 1% 微調。</string>
   <string name="cg_opacity">遮罩強度</string>
   <string name="cg_opacity_help">100% 純黑可讓該區域 OLED 像素完全不發光（防烙印最徹底）；調低透明度則改以大幅降暗方式保留微弱輪廓。</string>
-  <string name="cg_apps">自動啟用應用程式</string>
-  <string name="cg_apps_sub">勾選要自動啟用角落遮罩的 App</string>
+  <string name="cg_apps">浮水印遮罩 App</string>
+  <string name="cg_apps_sub">勾選要自動啟用浮水印遮罩的 App</string>
   <string name="cg_apps_help">當前景切換至已勾選的應用程式時自動顯示角落防烙印遮罩。</string>
   <string name="cg_apps_none">未選擇</string>
   <string name="cg_apps_count">已選 %1$d 個</string>
+  <string name="cg_apps_clear">清除全部勾選</string>
+  <string name="cg_apps_clear_help">取消勾選清單內所有應用程式。</string>
   <string name="cg_detect_bili">重新偵測 Bilibili 相關 App</string>
   <string name="cg_detect_bili_help">自動掃描已安裝的 Bilibili／雲視聽小電視／BBLL 並加入保護清單。</string>
   <string name="cg_detect_bili_done">已偵測並加入 %1$d 個 Bilibili 相關 App</string>

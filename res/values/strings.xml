@@ -1036,11 +1036,20 @@
   <!-- OLED Corner Watermark Guard -->
   <string name="set_corner_guard">OLED corner guard</string>
   <string name="set_corner_guard_help">Covers fixed top-left/top-right watermarks (such as Bilibili logos) with black or feathered dark masks to prevent OLED burn-in.</string>
+  <string name="set_corner_guard_apps">Watermark mask apps</string>
+  <string name="set_corner_guard_apps_help">Choose which apps automatically enable the corner watermark mask.</string>
   <string name="cg_sub">Cover static corner watermarks</string>
   <string name="cg_mode">Activation mode</string>
   <string name="cg_mode_auto">Auto (selected apps)</string>
   <string name="cg_mode_always">Always on (apps &amp; HDMI)</string>
   <string name="cg_mode_help">Auto enables the corner masks only when a selected app (Bilibili pre-detected) is in front. Always on keeps them over all apps and HDMI.</string>
+  <string name="cg_interval">Mask interval</string>
+  <string name="cg_interval_always">0s (Always on)</string>
+  <string name="cg_interval_fmt">Every %1$ds for 1s</string>
+  <string name="cg_interval_help">0s keeps the mask on continuously. 1-60s hides the mask for that many seconds, then shows it for 1 second. Press Left/Right to fine-tune or OK for presets.</string>
+  <string name="cg_interval_plus1">+1 second</string>
+  <string name="cg_interval_minus1">-1 second</string>
+  <string name="cg_interval_presets">Presets</string>
   <string name="cg_pos">Protected corners</string>
   <string name="cg_pos_top_both">Top left &amp; right</string>
   <string name="cg_pos_top_left">Top left only</string>
@@ -1053,14 +1062,16 @@
   <string name="cg_style_help">Soft feathered blends smoothly into video while keeping the outer corner solid black. Solid rounded gives a crisp box.</string>
   <string name="cg_width">Corner width</string>
   <string name="cg_height">Corner height</string>
-  <string name="cg_size_help">Adjust width and height (% of screen) to cover the watermark cleanly. Live preview is shown while on this page.</string>
+  <string name="cg_size_help" formatted="false">Adjust width and height (% of screen) to cover the watermark cleanly. Default 22% x 11% matches Bilibili\'s corner watermark. Press Left/Right for 1% steps.</string>
   <string name="cg_opacity">Mask opacity</string>
   <string name="cg_opacity_help">100% turns corner OLED pixels completely off (0 nit, strongest protection). Lower percentages dim instead of hiding completely.</string>
-  <string name="cg_apps">Auto-enable apps</string>
+  <string name="cg_apps">Watermark mask apps</string>
   <string name="cg_apps_sub">Select apps for automatic protection</string>
   <string name="cg_apps_help">Corner masks appear automatically whenever one of these apps is in front.</string>
   <string name="cg_apps_none">none</string>
   <string name="cg_apps_count">%1$d selected</string>
+  <string name="cg_apps_clear">Clear selection</string>
+  <string name="cg_apps_clear_help">Unchecks all apps from the corner watermark mask list.</string>
   <string name="cg_detect_bili">Re-detect Bilibili apps</string>
   <string name="cg_detect_bili_help">Scans installed apps for Bilibili / Xiaodianshi / BBLL and adds them to the list.</string>
   <string name="cg_detect_bili_done">Detected %1$d Bilibili-related app(s)</string>

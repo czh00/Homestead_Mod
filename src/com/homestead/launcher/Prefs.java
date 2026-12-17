@@ -86,6 +86,7 @@ public final class Prefs {
     private static final String K_CORNER_HEIGHT = "corner_guard_height";
     private static final String K_CORNER_OPACITY = "corner_guard_opacity";
     private static final String K_CORNER_STYLE = "corner_guard_style";
+    private static final String K_CORNER_INTERVAL = "corner_guard_interval";
     private static final String K_CORNER_APPS = "corner_guard_apps";
     private static final String K_CORNER_APPS_INIT = "corner_guard_apps_init";
     public static final String BRIGHTNESS_MODE_SYSTEM = "system";
@@ -800,14 +801,14 @@ public final class Prefs {
         sp(c).edit().putInt(K_CORNER_CORNERS, Math.max(0, Math.min(3, corners))).apply();
     }
 
-    public static int cornerGuardWidthPct(Context c) { return sp(c).getInt(K_CORNER_WIDTH, 16); }
+    public static int cornerGuardWidthPct(Context c) { return sp(c).getInt(K_CORNER_WIDTH, 22); }
     public static void setCornerGuardWidthPct(Context c, int pct) {
-        sp(c).edit().putInt(K_CORNER_WIDTH, Math.max(8, Math.min(30, pct))).apply();
+        sp(c).edit().putInt(K_CORNER_WIDTH, Math.max(8, Math.min(34, pct))).apply();
     }
 
-    public static int cornerGuardHeightPct(Context c) { return sp(c).getInt(K_CORNER_HEIGHT, 10); }
+    public static int cornerGuardHeightPct(Context c) { return sp(c).getInt(K_CORNER_HEIGHT, 11); }
     public static void setCornerGuardHeightPct(Context c, int pct) {
-        sp(c).edit().putInt(K_CORNER_HEIGHT, Math.max(6, Math.min(20, pct))).apply();
+        sp(c).edit().putInt(K_CORNER_HEIGHT, Math.max(6, Math.min(22, pct))).apply();
     }
 
     public static int cornerGuardOpacityPct(Context c) { return sp(c).getInt(K_CORNER_OPACITY, 100); }
@@ -818,6 +819,12 @@ public final class Prefs {
     public static int cornerGuardStyle(Context c) { return sp(c).getInt(K_CORNER_STYLE, CORNER_STYLE_SOFT); }
     public static void setCornerGuardStyle(Context c, int style) {
         sp(c).edit().putInt(K_CORNER_STYLE, style == CORNER_STYLE_SOLID ? CORNER_STYLE_SOLID : CORNER_STYLE_SOFT).apply();
+    }
+
+    /** 0 = always on; 1..60 = hide for N seconds then show mask for 1 second. */
+    public static int cornerGuardIntervalSec(Context c) { return sp(c).getInt(K_CORNER_INTERVAL, 0); }
+    public static void setCornerGuardIntervalSec(Context c, int sec) {
+        sp(c).edit().putInt(K_CORNER_INTERVAL, Math.max(0, Math.min(60, sec))).apply();
     }
 
     public static boolean isBilibiliLikePackage(String pkg, String label) {

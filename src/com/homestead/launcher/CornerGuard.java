@@ -15,14 +15,12 @@ package com.homestead.launcher;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
@@ -30,6 +28,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -40,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,11 +48,14 @@ import java.util.Set;
  * OLED corner watermark protection: places non-touchable, non-focusable black or feathered
  * dark patches over fixed corner watermarks (e.g. Bilibili top-left / top-right logos) so
  * static bright pixels do not burn into OLED panels.
+ *
+ * Supports continuous masking (interval = 0) or periodic 1-second pulses every 1..60 seconds.
  */
 public final class CornerGuard {
 
     private static final String TAG = "Homestead";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long PULSE_SHOW_MS = 1000L;
 
     private static final int TOP_LEFT = 0;
     private static final int TOP_RIGHT = 1;
@@ -62,13 +65,37 @@ public final class CornerGuard {
     private static final CornerPatchView[] PATCHES = new CornerPatchView[4];
     private static WindowManager patchWm;
 
+    private static Context appCtx;
     private static String foregroundPkg;
     private static String foregroundCls;
     private static String lastNonHomePkg;
     private static boolean homeOverlayUp;
     private static Boolean manualOverride;
     private static boolean previewing;
-    private static boolean currentlyVisible;
+    private static boolean guardActive;
+    private static boolean pulseVisible = true;
+    private static int activeIntervalSec = -1;
+
+    private static final Runnable PULSE_TICK = new Runnable() {
+        @Override
+        public void run() {
+            Context c = appCtx;
+            if (c == null || !shouldShow(c) || previewing) {
+                pulseVisible = false;
+                return;
+            }
+            int interval = Prefs.cornerGuardIntervalSec(c);
+            if (interval <= 0) {
+                pulseVisible = true;
+                applyPatchVisibility(true);
+                return;
+            }
+            pulseVisible = !pulseVisible;
+            applyPatchVisibility(pulseVisible);
+            long delay = pulseVisible ? PULSE_SHOW_MS : (interval * 1000L);
+            MAIN.postDelayed(this, delay);
+        }
+    };
 
     private CornerGuard() { }
 
@@ -124,7 +151,7 @@ public final class CornerGuard {
         Runnable task = new Runnable() {
             @Override
             public void run() {
-                boolean next = !currentlyVisible;
+                boolean next = !guardActive;
                 manualOverride = Boolean.valueOf(next);
                 syncNow(app);
                 String msg = app.getString(next ? R.string.cg_hud_on : R.string.cg_hud_off);
@@ -176,6 +203,7 @@ public final class CornerGuard {
     }
 
     private static void syncNow(Context c) {
+        appCtx = c;
         if (!shouldShow(c)) {
             removeAllNow();
             return;
@@ -202,6 +230,7 @@ public final class CornerGuard {
         int alpha = Math.round(Prefs.cornerGuardOpacityPct(c) * 255f / 100f);
         int style = Prefs.cornerGuardStyle(c);
         int corners = Prefs.cornerGuardCorners(c);
+        int interval = Prefs.cornerGuardIntervalSec(c);
 
         boolean[] want = new boolean[4];
         want[TOP_LEFT] = (corners == Prefs.CORNERS_TOP_BOTH || corners == Prefs.CORNERS_TOP_LEFT || corners == Prefs.CORNERS_ALL);
@@ -209,7 +238,10 @@ public final class CornerGuard {
         want[BOTTOM_LEFT] = (corners == Prefs.CORNERS_ALL);
         want[BOTTOM_RIGHT] = (corners == Prefs.CORNERS_ALL);
 
-        boolean anyShown = false;
+        boolean needSchedule = !guardActive || activeIntervalSec != interval;
+        boolean showNow = previewing || interval == 0 || (needSchedule ? true : pulseVisible);
+
+        boolean anyAttached = false;
         for (int i = 0; i < 4; i++) {
             if (!want[i]) {
                 detachPatch(i);
@@ -218,24 +250,54 @@ public final class CornerGuard {
             CornerPatchView v = PATCHES[i];
             if (v != null && v.getParent() != null) {
                 v.configure(i, alpha, style);
+                v.setVisibility(showNow ? View.VISIBLE : View.GONE);
                 WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
                 if (lp.width != w || lp.height != h) {
                     lp.width = w;
                     lp.height = h;
                     try { wm.updateViewLayout(v, lp); } catch (Throwable ignored) { }
                 }
-                anyShown = true;
+                anyAttached = true;
                 continue;
             }
 
             detachPatch(i);
             v = new CornerPatchView(hostCtx, i, alpha, style);
+            v.setVisibility(showNow ? View.VISIBLE : View.GONE);
             if (attachPatch(wm, v, i, w, h)) {
                 PATCHES[i] = v;
-                anyShown = true;
+                anyAttached = true;
             }
         }
-        currentlyVisible = anyShown;
+
+        guardActive = anyAttached;
+        if (!anyAttached) {
+            MAIN.removeCallbacks(PULSE_TICK);
+            activeIntervalSec = -1;
+            return;
+        }
+
+        if (previewing || interval <= 0) {
+            MAIN.removeCallbacks(PULSE_TICK);
+            pulseVisible = true;
+            activeIntervalSec = interval;
+            applyPatchVisibility(true);
+        } else if (needSchedule) {
+            MAIN.removeCallbacks(PULSE_TICK);
+            pulseVisible = true;
+            activeIntervalSec = interval;
+            applyPatchVisibility(true);
+            MAIN.postDelayed(PULSE_TICK, PULSE_SHOW_MS);
+        }
+    }
+
+    private static void applyPatchVisibility(boolean visible) {
+        int vis = visible ? View.VISIBLE : View.GONE;
+        for (int i = 0; i < 4; i++) {
+            if (PATCHES[i] != null) {
+                PATCHES[i].setVisibility(vis);
+            }
+        }
     }
 
     private static boolean attachPatch(WindowManager wm, CornerPatchView v, int corner, int w, int h) {
@@ -275,6 +337,7 @@ public final class CornerGuard {
         CornerPatchView v = PATCHES[idx];
         PATCHES[idx] = null;
         if (v == null) return;
+        v.release();
         try {
             v.setVisibility(View.GONE);
             if (patchWm != null && v.getParent() != null) {
@@ -293,18 +356,25 @@ public final class CornerGuard {
     }
 
     private static void removeAllNow() {
+        MAIN.removeCallbacks(PULSE_TICK);
         for (int i = 0; i < 4; i++) {
             detachPatch(i);
         }
         patchWm = null;
-        currentlyVisible = false;
+        guardActive = false;
+        pulseVisible = false;
+        activeIntervalSec = -1;
     }
 
-    /** Renders a single corner mask with either a soft feathered elliptical gradient or rounded solid fill. */
+    /**
+     * Renders a single corner mask.
+     * Soft style builds a cached bitmap with a rectangular solid opaque core covering the entire
+     * corner watermark region and smooth cosine-feathered inner borders.
+     */
     private static final class CornerPatchView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Matrix matrix = new Matrix();
+        private Bitmap cachedBmp;
         private int corner;
         private int alpha;
         private int style;
@@ -324,47 +394,92 @@ public final class CornerGuard {
             invalidate();
         }
 
+        void release() {
+            if (cachedBmp != null) {
+                cachedBmp.recycle();
+                cachedBmp = null;
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            release();
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
 
             if (style == Prefs.CORNER_STYLE_SOLID) {
+                release();
                 paint.setShader(null);
                 paint.setColor(Color.argb(alpha, 0, 0, 0));
-                float r = AppModel.dp(getContext(), 12);
+                float r = AppModel.dp(getContext(), 10);
                 boolean left = (corner == TOP_LEFT || corner == BOTTOM_LEFT);
                 boolean top = (corner == TOP_LEFT || corner == TOP_RIGHT);
-                // Push outer corners outside bounds so only the inner corner is rounded.
                 rect.set(left ? -r : 0, top ? -r : 0, left ? w : w + r, top ? h : h + r);
                 canvas.drawRoundRect(rect, r, r, paint);
                 return;
             }
 
-            if (lastW != w || lastH != h || lastCorner != corner || lastAlpha != alpha || lastStyle != style) {
+            if (cachedBmp == null || lastW != w || lastH != h
+                    || lastCorner != corner || lastAlpha != alpha || lastStyle != style) {
                 lastW = w;
                 lastH = h;
                 lastCorner = corner;
                 lastAlpha = alpha;
                 lastStyle = style;
-
-                float cx = (corner == TOP_LEFT || corner == BOTTOM_LEFT) ? 0f : (float) w;
-                float cy = (corner == TOP_LEFT || corner == TOP_RIGHT) ? 0f : (float) h;
-                int solid = Color.argb(alpha, 0, 0, 0);
-                int mid = Color.argb(Math.round(alpha * 0.48f), 0, 0, 0);
-                int clear = Color.argb(0, 0, 0, 0);
-                RadialGradient grad = new RadialGradient(0f, 0f, 1f,
-                        new int[]{ solid, solid, mid, clear },
-                        new float[]{ 0f, 0.72f, 0.88f, 1f },
-                        Shader.TileMode.CLAMP);
-                matrix.reset();
-                matrix.setScale((float) w, (float) h);
-                matrix.postTranslate(cx, cy);
-                grad.setLocalMatrix(matrix);
-                paint.setShader(grad);
-                paint.setColor(Color.WHITE);
+                rebuildSoftBitmap(w, h);
             }
-            canvas.drawRect(0, 0, w, h, paint);
+            if (cachedBmp != null) {
+                canvas.drawBitmap(cachedBmp, 0f, 0f, null);
+            }
+        }
+
+        private void rebuildSoftBitmap(int w, int h) {
+            release();
+            boolean left = (corner == TOP_LEFT || corner == BOTTOM_LEFT);
+            boolean top = (corner == TOP_LEFT || corner == TOP_RIGHT);
+
+            float featherX = Math.min(w * 0.22f, AppModel.dp(getContext(), 14));
+            float featherY = Math.min(h * 0.22f, AppModel.dp(getContext(), 12));
+            float solidW = w - featherX;
+            float solidH = h - featherY;
+
+            float[] fx = new float[w];
+            for (int x = 0; x < w; x++) {
+                float dx = left ? x : (w - 1 - x);
+                if (dx <= solidW || featherX <= 0f) {
+                    fx[x] = 1f;
+                } else {
+                    float t = Math.max(0f, Math.min(1f, (w - 1 - dx) / featherX));
+                    fx[x] = t * t * (3f - 2f * t);
+                }
+            }
+
+            float[] fy = new float[h];
+            for (int y = 0; y < h; y++) {
+                float dy = top ? y : (h - 1 - y);
+                if (dy <= solidH || featherY <= 0f) {
+                    fy[y] = 1f;
+                } else {
+                    float t = Math.max(0f, Math.min(1f, (h - 1 - dy) / featherY));
+                    fy[y] = t * t * (3f - 2f * t);
+                }
+            }
+
+            int[] pixels = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                float rowF = alpha * fy[y];
+                int rowOff = y * w;
+                for (int x = 0; x < w; x++) {
+                    int a = Math.round(rowF * fx[x]);
+                    pixels[rowOff + x] = (a << 24);
+                }
+            }
+            cachedBmp = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
         }
     }
 
@@ -375,6 +490,20 @@ public final class CornerGuard {
         if (m == Prefs.CORNER_MODE_AUTO) return c.getString(R.string.cg_mode_auto);
         if (m == Prefs.CORNER_MODE_ALWAYS) return c.getString(R.string.cg_mode_always);
         return c.getString(R.string.v_off);
+    }
+
+    static String appsSummary(Context c) {
+        int count = Prefs.cornerGuardApps(c).size();
+        return count == 0
+                ? c.getString(R.string.cg_apps_none)
+                : c.getString(R.string.cg_apps_count, count);
+    }
+
+    static String intervalLabel(Context c) {
+        int sec = Prefs.cornerGuardIntervalSec(c);
+        return sec <= 0
+                ? c.getString(R.string.cg_interval_always)
+                : c.getString(R.string.cg_interval_fmt, sec);
     }
 
     private static String cornersLabel(Context c) {
@@ -424,6 +553,55 @@ public final class CornerGuard {
             }
         });
 
+        final Panel.Row appsRow = p.addRow(c.getString(R.string.cg_apps), appsSummary(c), null).opens();
+        appsRow.setValueColor(0xFF8FA3B8);
+        appsRow.setHelp(c.getString(R.string.cg_apps_help));
+        final Runnable refreshApps = new Runnable() {
+            @Override
+            public void run() {
+                appsRow.setValue(appsSummary(c));
+                if (onChanged != null) onChanged.run();
+            }
+        };
+        appsRow.cell.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.showPanel(buildAppPicker(c, host, refreshApps));
+            }
+        });
+
+        final Panel.Row intervalRow = p.addRow(c.getString(R.string.cg_interval), intervalLabel(c), null).opens();
+        intervalRow.setHelp(c.getString(R.string.cg_interval_help));
+        final Runnable refreshInterval = new Runnable() {
+            @Override
+            public void run() {
+                intervalRow.setValue(intervalLabel(c));
+                sync(c);
+                if (onChanged != null) onChanged.run();
+            }
+        };
+        intervalRow.cell.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.showPanel(buildIntervalPicker(c, host, refreshInterval));
+            }
+        });
+        intervalRow.cell.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int code, KeyEvent ev) {
+                if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    return false;
+                }
+                if (ev.getAction() == KeyEvent.ACTION_DOWN) {
+                    int delta = (code == KeyEvent.KEYCODE_DPAD_RIGHT) ? 1 : -1;
+                    int next = Math.max(0, Math.min(60, Prefs.cornerGuardIntervalSec(c) + delta));
+                    Prefs.setCornerGuardIntervalSec(c, next);
+                    refreshInterval.run();
+                }
+                return true;
+            }
+        });
+
         final Panel.Row posRow = p.addRow(c.getString(R.string.cg_pos), cornersLabel(c), null);
         posRow.setHelp(c.getString(R.string.cg_pos_help));
         posRow.cell.setOnClickListener(new View.OnClickListener() {
@@ -449,7 +627,7 @@ public final class CornerGuard {
             }
         });
 
-        final int[] widths = { 10, 12, 14, 16, 18, 20, 22, 25, 28 };
+        final int[] widths = { 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 34 };
         final Panel.Row widthRow = p.addRow(c.getString(R.string.cg_width),
                 Prefs.cornerGuardWidthPct(c) + "%", null);
         widthRow.setHelp(c.getString(R.string.cg_size_help));
@@ -466,8 +644,22 @@ public final class CornerGuard {
                 sync(c);
             }
         });
+        widthRow.cell.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int code, KeyEvent ev) {
+                if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+                if (ev.getAction() == KeyEvent.ACTION_DOWN) {
+                    int next = Math.max(8, Math.min(34,
+                            Prefs.cornerGuardWidthPct(c) + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1)));
+                    Prefs.setCornerGuardWidthPct(c, next);
+                    widthRow.setValue(next + "%");
+                    sync(c);
+                }
+                return true;
+            }
+        });
 
-        final int[] heights = { 6, 8, 10, 12, 14, 16, 18, 20 };
+        final int[] heights = { 6, 8, 9, 10, 11, 12, 14, 16, 18, 20 };
         final Panel.Row heightRow = p.addRow(c.getString(R.string.cg_height),
                 Prefs.cornerGuardHeightPct(c) + "%", null);
         heightRow.setHelp(c.getString(R.string.cg_size_help));
@@ -482,6 +674,20 @@ public final class CornerGuard {
                 Prefs.setCornerGuardHeightPct(c, next);
                 heightRow.setValue(next + "%");
                 sync(c);
+            }
+        });
+        heightRow.cell.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int code, KeyEvent ev) {
+                if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+                if (ev.getAction() == KeyEvent.ACTION_DOWN) {
+                    int next = Math.max(6, Math.min(22,
+                            Prefs.cornerGuardHeightPct(c) + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1)));
+                    Prefs.setCornerGuardHeightPct(c, next);
+                    heightRow.setValue(next + "%");
+                    sync(c);
+                }
+                return true;
             }
         });
 
@@ -506,26 +712,6 @@ public final class CornerGuard {
             }
         });
 
-        final Panel.Row appsRow = p.addRow(c.getString(R.string.cg_apps), "", null).opens();
-        appsRow.setValueColor(0xFF8FA3B8);
-        appsRow.setHelp(c.getString(R.string.cg_apps_help));
-        final Runnable refreshApps = new Runnable() {
-            @Override
-            public void run() {
-                int count = Prefs.cornerGuardApps(c).size();
-                appsRow.setValue(count == 0
-                        ? c.getString(R.string.cg_apps_none)
-                        : c.getString(R.string.cg_apps_count, count));
-            }
-        };
-        refreshApps.run();
-        appsRow.cell.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                host.showPanel(buildAppPicker(c, host, refreshApps));
-            }
-        });
-
         p.addRow(c.getString(R.string.set_back), "", new Runnable() {
             @Override
             public void run() { host.closePanel(); }
@@ -534,7 +720,64 @@ public final class CornerGuard {
         return p.root;
     }
 
-    private static View buildAppPicker(final Context c, final SettingsPanel.Host host, final Runnable onChanged) {
+    private static View buildIntervalPicker(final Context c, final SettingsPanel.Host host,
+                                            final Runnable onChanged) {
+        final Panel p = new Panel(c, c.getString(R.string.cg_interval),
+                intervalLabel(c), Panel.SHEET);
+
+        final Panel.Row curStatus = p.addStatus(c.getString(R.string.cg_interval));
+        curStatus.setValue(intervalLabel(c));
+
+        p.addRow(c.getString(R.string.cg_interval_plus1), "", new Runnable() {
+            @Override
+            public void run() {
+                int next = Math.min(60, Prefs.cornerGuardIntervalSec(c) + 1);
+                Prefs.setCornerGuardIntervalSec(c, next);
+                curStatus.setValue(intervalLabel(c));
+                if (onChanged != null) onChanged.run();
+            }
+        });
+
+        p.addRow(c.getString(R.string.cg_interval_minus1), "", new Runnable() {
+            @Override
+            public void run() {
+                int next = Math.max(0, Prefs.cornerGuardIntervalSec(c) - 1);
+                Prefs.setCornerGuardIntervalSec(c, next);
+                curStatus.setValue(intervalLabel(c));
+                if (onChanged != null) onChanged.run();
+            }
+        });
+
+        p.addHeader(c.getString(R.string.cg_interval_presets));
+        final int[] presets = { 0, 1, 3, 5, 10, 15, 20, 30, 45, 60 };
+        int cur = Prefs.cornerGuardIntervalSec(c);
+        for (int i = 0; i < presets.length; i++) {
+            final int sec = presets[i];
+            String label = sec == 0
+                    ? c.getString(R.string.cg_interval_always)
+                    : c.getString(R.string.cg_interval_fmt, sec);
+            boolean active = (cur == sec);
+            Panel.Row r = p.addRow(label, active ? c.getString(R.string.v_on) : "", new Runnable() {
+                @Override
+                public void run() {
+                    Prefs.setCornerGuardIntervalSec(c, sec);
+                    if (onChanged != null) onChanged.run();
+                    host.closePanel();
+                }
+            });
+            if (active) r.setValueColor(0xFFA7D28F);
+        }
+
+        p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            @Override
+            public void run() { host.closePanel(); }
+        });
+
+        p.focusFirst();
+        return p.root;
+    }
+
+    public static View buildAppPicker(final Context c, final SettingsPanel.Host host, final Runnable onChanged) {
         AppModel.ensureLoaded(c);
         final Panel p = new Panel(c, c.getString(R.string.cg_apps),
                 c.getString(R.string.cg_apps_sub), Panel.SHEET);
@@ -556,8 +799,10 @@ public final class CornerGuard {
             for (int i = 0; i < installed.size(); i++) {
                 ApplicationInfo ai = installed.get(i);
                 if (ai == null || ai.packageName == null || ai.packageName.equals(selfPkg)) continue;
-                if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && !labels.containsKey(ai.packageName)) {
-                    // Skip hidden system packages unless they are Bilibili-like or already selected.
+                boolean hasLaunch = pm.getLeanbackLaunchIntentForPackage(ai.packageName) != null
+                        || pm.getLaunchIntentForPackage(ai.packageName) != null;
+                if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && !hasLaunch
+                        && !labels.containsKey(ai.packageName)) {
                     if (!Prefs.isBilibiliLikePackage(ai.packageName, null)
                             && !Prefs.isCornerGuardApp(c, ai.packageName)) {
                         continue;
@@ -602,6 +847,7 @@ public final class CornerGuard {
                 public void onClick(View v) {
                     boolean nowOn = Prefs.toggleCornerGuardApp(c, pkg);
                     row.setValue(c.getString(nowOn ? R.string.v_on : R.string.v_off));
+                    sync(c);
                     if (onChanged != null) onChanged.run();
                 }
             });
@@ -620,11 +866,25 @@ public final class CornerGuard {
                     boolean on = current.contains(rowPkgs.get(i));
                     appRows.get(i).setValue(c.getString(on ? R.string.v_on : R.string.v_off));
                 }
+                sync(c);
                 if (onChanged != null) onChanged.run();
                 Toast.makeText(c, c.getString(R.string.cg_detect_bili_done, bili.size()),
                         Toast.LENGTH_SHORT).show();
             }
         }).setHelp(c.getString(R.string.cg_detect_bili_help));
+
+        p.addRow(c.getString(R.string.cg_apps_clear), "", new Runnable() {
+            @Override
+            public void run() {
+                Prefs.setCornerGuardApps(c, new HashSet<String>());
+                String off = c.getString(R.string.v_off);
+                for (int i = 0; i < appRows.size(); i++) {
+                    appRows.get(i).setValue(off);
+                }
+                sync(c);
+                if (onChanged != null) onChanged.run();
+            }
+        }).setHelp(c.getString(R.string.cg_apps_clear_help));
 
         p.addRow(c.getString(R.string.set_back), "", new Runnable() {
             @Override
