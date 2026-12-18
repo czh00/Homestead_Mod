@@ -1046,10 +1046,9 @@
   <string name="cg_interval">Mask interval</string>
   <string name="cg_interval_always">0s (Always on)</string>
   <string name="cg_interval_fmt">Every %1$ds for 1s</string>
-  <string name="cg_interval_help">0s keeps the mask on continuously. 1-60s hides the mask for that many seconds, then shows it for 1 second. Press Left/Right to fine-tune or OK for presets.</string>
-  <string name="cg_interval_plus1">+1 second</string>
-  <string name="cg_interval_minus1">-1 second</string>
-  <string name="cg_interval_presets">Presets</string>
+  <string name="cg_interval_help">0s keeps the mask on continuously. 1-60s hides the mask for that many seconds, then shows it for 1 second. Press Left/Right or open to adjust with +1 / -1.</string>
+  <string name="cg_interval_plus1">+1</string>
+  <string name="cg_interval_minus1">-1</string>
   <string name="cg_pos">Protected corners</string>
   <string name="cg_pos_top_both">Top left &amp; right</string>
   <string name="cg_pos_top_left">Top left only</string>

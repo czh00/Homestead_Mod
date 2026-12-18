@@ -114,26 +114,14 @@ public final class SettingsPanel {
                 CornerGuard.modeLabel(c), null).opens();
         cornerGuardRow.setValueColor(0xFF8FA3B8);
         cornerGuardRow.setHelp(c.getString(R.string.set_corner_guard_help));
-
-        final Panel.Row cornerGuardAppsRow = p.addRow(c.getString(R.string.set_corner_guard_apps),
-                CornerGuard.appsSummary(c), null).opens();
-        cornerGuardAppsRow.setValueColor(0xFF8FA3B8);
-        cornerGuardAppsRow.setHelp(c.getString(R.string.set_corner_guard_apps_help));
-
         final Runnable refreshCornerGuard = new Runnable() {
             public void run() {
                 cornerGuardRow.setValue(CornerGuard.modeLabel(c));
-                cornerGuardAppsRow.setValue(CornerGuard.appsSummary(c));
             }
         };
         cornerGuardRow.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 host.showPanel(CornerGuard.buildPanel(c, host, refreshCornerGuard));
-            }
-        });
-        cornerGuardAppsRow.cell.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                host.showPanel(CornerGuard.buildAppPicker(c, host, refreshCornerGuard));
             }
         });
 

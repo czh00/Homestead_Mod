@@ -1046,10 +1046,9 @@
   <string name="cg_interval">遮罩出現間隔</string>
   <string name="cg_interval_always">0 秒（常開）</string>
   <string name="cg_interval_fmt">每 %1$d 秒出現 1 秒</string>
-  <string name="cg_interval_help">0 秒為常開；1～60 秒代表每間隔該秒數顯示遮罩 1 秒。可按左右鍵微調 1 秒，或按確認鍵選擇。</string>
-  <string name="cg_interval_plus1">增加 1 秒</string>
-  <string name="cg_interval_minus1">減少 1 秒</string>
-  <string name="cg_interval_presets">快速預設值</string>
+  <string name="cg_interval_help">0 秒為常開；1～60 秒代表每間隔該秒數顯示遮罩 1 秒。可按左右鍵或進入頁面以 +1 / -1 調整。</string>
+  <string name="cg_interval_plus1">+1</string>
+  <string name="cg_interval_minus1">-1</string>
   <string name="cg_pos">遮罩位置</string>
   <string name="cg_pos_top_both">左右上角</string>
   <string name="cg_pos_top_left">僅左上角</string>

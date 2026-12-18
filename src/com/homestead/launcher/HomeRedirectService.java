@@ -843,11 +843,14 @@ public class HomeRedirectService extends AccessibilityService {
             CharSequence c = e.getClassName();
             if (c == null || !c.toString().endsWith("Activity")) return;
         }
-        lastForeground = p.toString();
         CharSequence clsSeq = e.getClassName();
+        String pkgStr = p.toString();
+        String clsStr = clsSeq != null ? clsSeq.toString() : null;
+        if (!getPackageName().equals(pkgStr) || (clsStr != null && clsStr.endsWith("Activity"))) {
+            lastForeground = pkgStr;
+        }
         RemoteActions.ensureDimmerAttached(this);
-        CornerGuard.onForegroundChanged(this, lastForeground,
-                clsSeq != null ? clsSeq.toString() : null, attached != null);
+        CornerGuard.onForegroundChanged(this, pkgStr, clsStr, attached != null);
 
         if (isSettingsWindow(p, e.getClassName())) {
             enterSettings("Amazon settings in front");

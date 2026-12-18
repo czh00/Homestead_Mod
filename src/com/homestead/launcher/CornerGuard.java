@@ -80,7 +80,7 @@ public final class CornerGuard {
         @Override
         public void run() {
             Context c = appCtx;
-            if (c == null || !shouldShow(c) || previewing) {
+            if (c == null || !shouldShow(c)) {
                 removeAllNow();
                 return;
             }
@@ -88,15 +88,18 @@ public final class CornerGuard {
             if (interval <= 0) {
                 pulseVisible = true;
                 activeIntervalSec = interval;
-                renderPatches(c, true);
+                renderPatches(c, false);
                 return;
             }
             pulseVisible = !pulseVisible;
             if (pulseVisible) {
                 // Re-attach fresh overlay windows on each pulse so Fire OS / Android TV
-                // never loses the surface or drops below hardware video layers after GONE->VISIBLE.
-                renderPatches(c, true);
-                MAIN.postDelayed(this, PULSE_SHOW_MS);
+                // never loses the surface or drops below hardware video layers.
+                if (renderPatches(c, true)) {
+                    MAIN.postDelayed(this, PULSE_SHOW_MS);
+                } else {
+                    removeAllNow();
+                }
             } else {
                 detachAllPatchViews();
                 MAIN.postDelayed(this, interval * 1000L);
@@ -120,7 +123,7 @@ public final class CornerGuard {
                                            final boolean isHomeOverlayUp) {
         if (c == null) return;
         final Context app = c.getApplicationContext();
-        MAIN.post(new Runnable() {
+        Runnable task = new Runnable() {
             @Override
             public void run() {
                 homeOverlayUp = isHomeOverlayUp;
@@ -129,8 +132,17 @@ public final class CornerGuard {
                     return;
                 }
                 String self = app.getPackageName();
-                boolean isHomePkg = self.equals(pkg) && (cls == null || !cls.endsWith("HdmiActivity"));
-                if (!isHomePkg && !pkg.equals(lastNonHomePkg)) {
+                if (self.equals(pkg)) {
+                    // Ignore Homestead's own overlay views (CornerPatchView, OverlayPanelHost,
+                    // dimmer, HUD) so showing our overlays never overwrites the foreground app.
+                    if (cls != null && cls.endsWith("Activity")) {
+                        foregroundPkg = pkg;
+                        foregroundCls = cls;
+                    }
+                    syncNow(app);
+                    return;
+                }
+                if (!pkg.equals(lastNonHomePkg)) {
                     lastNonHomePkg = pkg;
                     manualOverride = null;
                 }
@@ -138,19 +150,29 @@ public final class CornerGuard {
                 foregroundCls = cls;
                 syncNow(app);
             }
-        });
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
     }
 
     public static void onHomeOverlayChanged(final Context c, final boolean up) {
         if (c == null) return;
         final Context app = c.getApplicationContext();
-        MAIN.post(new Runnable() {
+        Runnable task = new Runnable() {
             @Override
             public void run() {
                 homeOverlayUp = up;
                 syncNow(app);
             }
-        });
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
     }
 
     public static void sync(final Context c) {
@@ -200,15 +222,35 @@ public final class CornerGuard {
         }
     }
 
+    private static void restartPulse(final Context c) {
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                activeIntervalSec = -1;
+                syncNow(app);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
     private static boolean isOnHomeScreen(Context c) {
-        if (homeOverlayUp) return true;
+        if (homeOverlayUp || HomeRedirectService.isOverlayUp() || HomeWatchService.isOverlayUp()) {
+            return true;
+        }
         MainActivity act = HomeRedirectService.getLiveActivity();
         if (act != null && !act.isFinishing() && act.hasWindowFocus()) {
             return true;
         }
         String self = c.getPackageName();
         if (self.equals(foregroundPkg)) {
-            return foregroundCls == null || !foregroundCls.endsWith("HdmiActivity");
+            return foregroundCls != null && foregroundCls.endsWith("Activity")
+                    && !foregroundCls.endsWith("HdmiActivity");
         }
         return false;
     }
@@ -232,7 +274,7 @@ public final class CornerGuard {
         int interval = Prefs.cornerGuardIntervalSec(c);
         boolean needSchedule = !guardActive || activeIntervalSec != interval;
 
-        if (previewing || interval <= 0) {
+        if (interval <= 0) {
             MAIN.removeCallbacks(PULSE_TICK);
             pulseVisible = true;
             activeIntervalSec = interval;
@@ -555,13 +597,13 @@ public final class CornerGuard {
             @Override
             public void onViewAttachedToWindow(View v) {
                 previewing = true;
-                sync(c);
+                restartPulse(c);
             }
 
             @Override
             public void onViewDetachedFromWindow(View v) {
                 previewing = false;
-                sync(c);
+                restartPulse(c);
             }
         });
 
@@ -652,7 +694,7 @@ public final class CornerGuard {
                 autoEnableIfUnset(c, false);
                 posRow.setValue(cornersLabel(c));
                 syncModeLabel.run();
-                sync(c);
+                restartPulse(c);
                 if (onChanged != null) onChanged.run();
             }
         });
@@ -668,7 +710,7 @@ public final class CornerGuard {
                 autoEnableIfUnset(c, false);
                 styleRow.setValue(styleLabel(c));
                 syncModeLabel.run();
-                sync(c);
+                restartPulse(c);
                 if (onChanged != null) onChanged.run();
             }
         });
@@ -689,7 +731,7 @@ public final class CornerGuard {
                 autoEnableIfUnset(c, false);
                 widthRow.setValue(next + "%");
                 syncModeLabel.run();
-                sync(c);
+                restartPulse(c);
                 if (onChanged != null) onChanged.run();
             }
         });
@@ -704,7 +746,7 @@ public final class CornerGuard {
                     autoEnableIfUnset(c, false);
                     widthRow.setValue(next + "%");
                     syncModeLabel.run();
-                    sync(c);
+                    restartPulse(c);
                     if (onChanged != null) onChanged.run();
                 }
                 return true;
@@ -727,7 +769,7 @@ public final class CornerGuard {
                 autoEnableIfUnset(c, false);
                 heightRow.setValue(next + "%");
                 syncModeLabel.run();
-                sync(c);
+                restartPulse(c);
                 if (onChanged != null) onChanged.run();
             }
         });
@@ -742,7 +784,7 @@ public final class CornerGuard {
                     autoEnableIfUnset(c, false);
                     heightRow.setValue(next + "%");
                     syncModeLabel.run();
-                    sync(c);
+                    restartPulse(c);
                     if (onChanged != null) onChanged.run();
                 }
                 return true;
@@ -768,7 +810,7 @@ public final class CornerGuard {
                 autoEnableIfUnset(c, false);
                 opacityRow.setValue(next + "%");
                 syncModeLabel.run();
-                sync(c);
+                restartPulse(c);
                 if (onChanged != null) onChanged.run();
             }
         });
@@ -783,8 +825,7 @@ public final class CornerGuard {
 
     private static View buildIntervalPicker(final Context c, final SettingsPanel.Host host,
                                             final Runnable onChanged) {
-        final Panel p = new Panel(c, c.getString(R.string.cg_interval),
-                intervalLabel(c), Panel.SHEET);
+        final Panel p = new Panel(c, c.getString(R.string.cg_interval), null, Panel.SHEET);
 
         final Panel.Row curStatus = p.addStatus(c.getString(R.string.cg_interval));
         curStatus.setValue(intervalLabel(c));
@@ -808,26 +849,6 @@ public final class CornerGuard {
                 if (onChanged != null) onChanged.run();
             }
         });
-
-        p.addHeader(c.getString(R.string.cg_interval_presets));
-        final int[] presets = { 0, 1, 3, 5, 10, 15, 20, 30, 45, 60 };
-        int cur = Prefs.cornerGuardIntervalSec(c);
-        for (int i = 0; i < presets.length; i++) {
-            final int sec = presets[i];
-            String label = sec == 0
-                    ? c.getString(R.string.cg_interval_always)
-                    : c.getString(R.string.cg_interval_fmt, sec);
-            boolean active = (cur == sec);
-            Panel.Row r = p.addRow(label, active ? c.getString(R.string.v_on) : "", new Runnable() {
-                @Override
-                public void run() {
-                    Prefs.setCornerGuardIntervalSec(c, sec);
-                    if (onChanged != null) onChanged.run();
-                    host.closePanel();
-                }
-            });
-            if (active) r.setValueColor(0xFFA7D28F);
-        }
 
         p.addRow(c.getString(R.string.set_back), "", new Runnable() {
             @Override
