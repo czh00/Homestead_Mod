@@ -141,12 +141,18 @@ public class Panel {
         TextFit.attach(clockHdr, 8, 11, 1);
         metaBar.addView(clockHdr, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dateHdr = text("", 10, SUB);
+        TextFit.attach(dateHdr, 7, 10, 1);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.leftMargin = dp(6);
+        metaBar.addView(dateHdr, dlp);
         metaBar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        dateHdr = text("", 11, SUB);
-        dateHdr.setGravity(Gravity.END);
-        TextFit.attach(dateHdr, 8, 11, 1);
-        metaBar.addView(dateHdr, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View netBadge = NetworkStatus.createBadge(c, true);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.leftMargin = dp(6);
+        metaBar.addView(netBadge, nlp);
         updateClockHeader();
         list.addView(metaBar, lp(0, dp(6)));
 
