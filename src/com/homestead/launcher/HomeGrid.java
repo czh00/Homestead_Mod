@@ -126,6 +126,7 @@ public class HomeGrid implements SettingsPanel.Host {
     private final View netBadge;
     private View barResRule;
     private TextView barGreet;
+    private View barPillRow;
     private boolean barShown;
     private View barSpacer, barRule;
 
@@ -404,9 +405,9 @@ public class HomeGrid implements SettingsPanel.Host {
         weatherBadge = new TextView(c);
         weatherBadge.setTextColor(Color.WHITE);
         weatherBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        weatherBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
-        weatherBadge.setSingleLine(true);
-        weatherBadge.setEllipsize(TextUtils.TruncateAt.END);
+        weatherBadge.setMaxWidth(c.getResources().getDisplayMetrics().widthPixels * 45 / 100);
+        TextFit.attach(weatherBadge, 10, 14, 1);
+        weatherBadge.setPadding(dp(12), dp(4), dp(12), dp(4));
         weatherBadge.setVisibility(View.GONE);
         GradientDrawable wbg = new GradientDrawable();
         wbg.setColor(0x780A101C);
@@ -414,21 +415,6 @@ public class HomeGrid implements SettingsPanel.Host {
         wbg.setStroke(Math.max(1, dp(1)), 0x33FFFFFF);
         // No elevation: a settings panel opened over the home screen covers it.
         weatherBadge.setBackground(wbg);
-        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        wlp.topMargin = dp(10);
-        root.addView(weatherBadge, wlp);
-        // The label's room is what the bar leaves free, and both change: the label with the
-        // weather, the bar with the clock, the language and its pills.
-        View.OnLayoutChangeListener fit = new View.OnLayoutChangeListener() {
-            public void onLayoutChange(View v, int l, int t, int r, int b,
-                    int l0, int t0, int r0, int b0) {
-                fitBadge();
-            }
-        };
-        topBar.addOnLayoutChangeListener(fit);
-        weatherBadge.addOnLayoutChangeListener(fit);
 
         head = new LinearLayout(c);
         head.setOrientation(LinearLayout.VERTICAL);
@@ -470,14 +456,10 @@ public class HomeGrid implements SettingsPanel.Host {
     private Backgrounds.Preset look;
     /** What is painted now, so an unchanged setting costs only a file stat. */
     private String painted;
-    /** The weather label: the place, temperature and condition, top centre. */
+    /** The weather label: the place, temperature and condition, between time and greeting. */
     private TextView weatherBadge;
     /** What the weather label says in full; null while there is no weather to show. */
     private String paintedBadge;
-    /** The same without the place, for a bar that leaves little room. */
-    private String badgeBrief;
-    /** The width the weather label may take, as last given to it. */
-    private int badgeRoom = -1;
 
     /**
      * Read the background setting and repaint what depends on it. Cheap; no rebuild. A
@@ -510,11 +492,7 @@ public class HomeGrid implements SettingsPanel.Host {
         }
         if (!java.util.Objects.equals(badge, paintedBadge)) {
             paintedBadge = badge;
-            badgeBrief = brief;
-            // Written as it fitted last time, so new weather does not show the long form for
-            // a moment where only the short one has room.
-            String fit = badgeRoom > 0 ? badgeFor(badgeRoom) : badge;
-            weatherBadge.setText(fit != null ? fit : badge != null ? badge : "");
+            weatherBadge.setText(badge != null ? badge : "");
             placeBadge();
         }
         if (animated) {
@@ -584,61 +562,18 @@ public class HomeGrid implements SettingsPanel.Host {
     }
 
     /**
-     * Show the weather label, unless the bar's top line is naming a tile: both sit in the
-     * middle of the top there, and the name of what is selected matters more. The label is
-     * back as soon as that line is empty again.
+     * Show the weather label on the left between the clock and greeting (or in the plain
+     * top bar when barShown is false). Never overlaps topTitle.
      */
     private void placeBadge() {
         if (weatherBadge == null) return;
-        boolean named = topTitle != null && topTitle == barSpacer && topTitle.length() > 0;
-        weatherBadge.setVisibility(paintedBadge != null && !named ? View.VISIBLE : View.GONE);
-    }
-
-    /** The weather label that fits a width: in full, else without the place, else null. */
-    private String badgeFor(int room) {
-        if (paintedBadge == null) return null;
-        float edges = weatherBadge.getPaddingLeft() + weatherBadge.getPaddingRight() + 1f;
-        android.text.TextPaint paint = weatherBadge.getPaint();
-        if (paint.measureText(paintedBadge) + edges <= room) return paintedBadge;
-        if (badgeBrief != null && paint.measureText(badgeBrief) + edges <= room) return badgeBrief;
-        return null;
-    }
-
-    /**
-     * Keep the weather label clear of the bar. It sits in the middle of the screen, where
-     * the bar is free between the clock at one end and the pills (or the plain layout's
-     * clock) at the other. A long place name or a bar with more on it can leave too little
-     * room there. The label then moves aside as far as it must; if the free part is narrower
-     * than the label, the place goes and the weather stays; and if even that does not fit,
-     * nothing is shown rather than a few letters of it.
-     */
-    private void fitBadge() {
-        if (weatherBadge == null || topBar == null || barSpacer == null) return;
-        if (weatherBadge.getVisibility() != View.VISIBLE || barSpacer.getParent() != topBar) return;
-        if (paintedBadge == null) return;
-        int left = topBar.getLeft() + barSpacer.getLeft();
-        int right = topBar.getLeft() + barSpacer.getRight();
-        final int room = right - left;
-        if (room <= 0) return;
-        final String want = badgeFor(room);
-        weatherBadge.setAlpha(want != null ? 1f : 0f);
-        final boolean retext = want != null && !want.contentEquals(weatherBadge.getText());
-        if (room != badgeRoom || retext) {
-            badgeRoom = room;
-            // Not during this layout pass: either change asks for another one, which comes
-            // back here to place the label at its new width.
-            weatherBadge.post(new Runnable() {
-                public void run() {
-                    weatherBadge.setMaxWidth(room);
-                    if (retext) weatherBadge.setText(want);
-                }
-            });
+        weatherBadge.setTranslationX(0f);
+        weatherBadge.setAlpha(1f);
+        int want = paintedBadge != null ? View.VISIBLE : View.GONE;
+        if (weatherBadge.getVisibility() != want) {
+            weatherBadge.setVisibility(want);
+            alignTopBar();
         }
-        int x = weatherBadge.getLeft(), w = weatherBadge.getWidth();
-        float shift = 0f;
-        if (x + w > right) shift = right - (x + w);
-        if (x + shift < left) shift = left - x;
-        weatherBadge.setTranslationX(shift);
     }
 
     /** Header and clock colour; on a photo, a soft shadow keeps them readable. */
@@ -1908,6 +1843,7 @@ public class HomeGrid implements SettingsPanel.Host {
         if (weatherBadge.getParent() instanceof ViewGroup) ((ViewGroup) weatherBadge.getParent()).removeView(weatherBadge);
         if (netBadge.getParent() instanceof ViewGroup) ((ViewGroup) netBadge.getParent()).removeView(netBadge);
         barGreet = null;
+        barPillRow = null;
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         boolean simple = Prefs.simpleMode(ctx);
         // The dock design always has the bar: its clock, date and Settings pill.
@@ -1954,17 +1890,28 @@ public class HomeGrid implements SettingsPanel.Host {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.rightMargin = dp(16);
             topTitle = chip;
+            LinearLayout rightCol = new LinearLayout(ctx);
+            rightCol.setOrientation(LinearLayout.VERTICAL);
+            rightCol.setGravity(Gravity.END);
+            LinearLayout row1 = new LinearLayout(ctx);
+            row1.setOrientation(LinearLayout.HORIZONTAL);
+            row1.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             wlp.rightMargin = dp(12);
-            topBar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-            topBar.addView(weatherBadge, wlp);
-            topBar.addView(chip, clp);
-            topBar.addView(clock);
+            row1.addView(weatherBadge, wlp);
+            row1.addView(chip, clp);
+            row1.addView(clock);
+            rightCol.addView(row1, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            nlp.leftMargin = dp(12);
-            topBar.addView(netBadge, nlp);
+            nlp.topMargin = dp(4);
+            nlp.gravity = Gravity.END;
+            rightCol.addView(netBadge, nlp);
+            topBar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+            topBar.addView(rightCol, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             updateClock();
             // Where the page starts is up to updateHead: below the greeting and date, or at the top.
             scroll.setVerticalFadingEdgeEnabled(false);
@@ -2045,6 +1992,19 @@ public class HomeGrid implements SettingsPanel.Host {
             pills.add(barItem(AppModel.SC_MORE, ctx.getString(R.string.home_sc_more), "more"));
             pills.add(barItem(AppModel.SC_SETTINGS, ctx.getString(R.string.home_sc_settings), "settings"));
         }
+        LinearLayout rightCol = new LinearLayout(ctx);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setGravity(Gravity.END);
+        rightCol.setClipChildren(false);
+        rightCol.setClipToPadding(false);
+
+        LinearLayout pillRow = new LinearLayout(ctx);
+        pillRow.setOrientation(LinearLayout.HORIZONTAL);
+        pillRow.setGravity(Gravity.CENTER_VERTICAL);
+        pillRow.setClipChildren(false);
+        pillRow.setClipToPadding(false);
+        barPillRow = pillRow;
+
         for (int i = 0; i < pills.size(); i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(PILL_H_DP));
@@ -2056,12 +2016,21 @@ public class HomeGrid implements SettingsPanel.Host {
             stopKeys(pill, android.view.KeyEvent.KEYCODE_DPAD_UP,
                     firstPill ? android.view.KeyEvent.KEYCODE_DPAD_LEFT : -1,
                     lastPill ? android.view.KeyEvent.KEYCODE_DPAD_RIGHT : -1);
-            topBar.addView(pill, lp);
+            pillRow.addView(pill, lp);
         }
+        if (pills.isEmpty()) {
+            pillRow.setVisibility(View.GONE);
+        }
+        rightCol.addView(pillRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.leftMargin = dp(12);
-        topBar.addView(netBadge, nlp);
+        nlp.topMargin = dp(6);
+        nlp.gravity = Gravity.END;
+        rightCol.addView(netBadge, nlp);
+        topBar.addView(rightCol, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         // The page scrolls below the bar, never behind it, and fades out as it nears it. The
         // padding keeps the first tile well clear of the pills when the page is at the top.
         updateClock();
@@ -2072,7 +2041,8 @@ public class HomeGrid implements SettingsPanel.Host {
     private void alignTopBar() {
         if (!barShown || topBar == null) return;
         boolean weatherShown = weatherBadge != null && weatherBadge.getVisibility() == View.VISIBLE;
-        boolean multi = barGreet != null || weatherShown;
+        boolean pillsShown = barPillRow != null && barPillRow.getVisibility() == View.VISIBLE;
+        boolean multi = barGreet != null || weatherShown || pillsShown;
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         int clockH = 0;
         if (multi) {
@@ -2092,20 +2062,14 @@ public class HomeGrid implements SettingsPanel.Host {
             }
             barSpacer.setLayoutParams(slp);
         }
-        for (View pill : pillsByKey.values()) {
-            if (pill.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) pill.getLayoutParams();
-                lp.topMargin = multi ? Math.max(0, (clockH - dp(PILL_H_DP)) / 2) : 0;
-                pill.setLayoutParams(lp);
-            }
+        if (barPillRow != null && barPillRow.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams plp = (LinearLayout.LayoutParams) barPillRow.getLayoutParams();
+            plp.topMargin = (multi && pillsShown) ? Math.max(0, (clockH - dp(PILL_H_DP)) / 2) : 0;
+            barPillRow.setLayoutParams(plp);
         }
-        if (netBadge != null && netBadge.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-            netBadge.measure(any, any);
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) netBadge.getLayoutParams();
-            lp.topMargin = multi ? Math.max(0, (clockH - netBadge.getMeasuredHeight()) / 2) : 0;
-            netBadge.setLayoutParams(lp);
-        }
-        int topDp = BAR_H_DP + (barGreet != null ? 24 : 0) + (weatherShown ? 32 : 0);
+        int leftExtraDp = (barGreet != null ? 24 : 0) + (weatherShown ? 32 : 0);
+        int rightExtraDp = pillsShown ? 26 : 0;
+        int topDp = BAR_H_DP + Math.max(leftExtraDp, rightExtraDp);
         setScrollTop(topDp);
     }
 

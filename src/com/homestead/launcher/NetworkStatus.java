@@ -23,9 +23,11 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.NetworkRequest;
+import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -34,11 +36,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
- * Live network status indicator (Wi-Fi / LAN connected in green, disconnected in red) for
- * the top-right corner of the home screen and all menu panels.
+ * Live network status and real-time download/upload speed indicator (Wi-Fi / LAN connected in
+ * green, disconnected in red) for the home screen and all menu panels.
  */
 final class NetworkStatus {
 
@@ -51,6 +54,7 @@ final class NetworkStatus {
     private static final int RED = 0xFFFF5C5C;
     private static final int GREEN_STROKE = 0x662EE6A6;
     private static final int RED_STROKE = 0x77FF5C5C;
+    private static final long SAMPLE_INTERVAL_MS = 1000L;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Set<BadgeView> WATCHERS = new LinkedHashSet<BadgeView>();
@@ -59,15 +63,25 @@ final class NetworkStatus {
     private static ConnectivityManager.NetworkCallback netCallback;
     private static BroadcastReceiver netReceiver;
 
+    private static long lastRxBytes = -1L;
+    private static long lastTxBytes = -1L;
+    private static long lastSampleAtMs = 0L;
+    private static long currentRxBps = -1L;
+    private static long currentTxBps = -1L;
+    private static boolean speedRunning = false;
+
     private static final Runnable NOTIFY_ALL = new Runnable() {
         @Override
         public void run() {
-            Context c = appCtx;
-            if (c == null) return;
-            int state = currentState(c);
-            for (BadgeView b : new java.util.ArrayList<BadgeView>(WATCHERS)) {
-                b.render(state);
-            }
+            refreshAll(false);
+        }
+    };
+
+    private static final Runnable SPEED_TICK = new Runnable() {
+        @Override
+        public void run() {
+            speedRunning = false;
+            refreshAll(true);
         }
     };
 
@@ -143,6 +157,97 @@ final class NetworkStatus {
         return new BadgeView(c, compact);
     }
 
+    private static boolean hasVisibleWatcher() {
+        for (BadgeView b : WATCHERS) {
+            if (b.getWindowVisibility() == View.VISIBLE) return true;
+        }
+        return false;
+    }
+
+    private static void sampleSpeed(boolean connected) {
+        if (!connected) {
+            lastRxBytes = -1L;
+            lastTxBytes = -1L;
+            lastSampleAtMs = 0L;
+            currentRxBps = -1L;
+            currentTxBps = -1L;
+            return;
+        }
+        long rx = TrafficStats.getTotalRxBytes();
+        long tx = TrafficStats.getTotalTxBytes();
+        boolean rxOk = (rx != TrafficStats.UNSUPPORTED && rx >= 0L);
+        boolean txOk = (tx != TrafficStats.UNSUPPORTED && tx >= 0L);
+        if (!rxOk && !txOk) {
+            lastRxBytes = -1L;
+            lastTxBytes = -1L;
+            lastSampleAtMs = 0L;
+            currentRxBps = -1L;
+            currentTxBps = -1L;
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (lastSampleAtMs > 0L) {
+            long dt = now - lastSampleAtMs;
+            if (dt >= 400L) {
+                if (rxOk && lastRxBytes >= 0L) {
+                    long dRx = rx - lastRxBytes;
+                    currentRxBps = dRx >= 0L ? (dRx * 1000L / dt) : 0L;
+                } else {
+                    currentRxBps = rxOk ? 0L : -1L;
+                }
+                if (txOk && lastTxBytes >= 0L) {
+                    long dTx = tx - lastTxBytes;
+                    currentTxBps = dTx >= 0L ? (dTx * 1000L / dt) : 0L;
+                } else {
+                    currentTxBps = txOk ? 0L : -1L;
+                }
+                lastRxBytes = rxOk ? rx : -1L;
+                lastTxBytes = txOk ? tx : -1L;
+                lastSampleAtMs = now;
+            }
+        } else {
+            lastRxBytes = rxOk ? rx : -1L;
+            lastTxBytes = txOk ? tx : -1L;
+            lastSampleAtMs = now;
+            currentRxBps = rxOk ? 0L : -1L;
+            currentTxBps = txOk ? 0L : -1L;
+        }
+    }
+
+    private static void refreshAll(boolean fromSpeedTick) {
+        Context c = appCtx;
+        if (c == null || WATCHERS.isEmpty()) {
+            stopSpeedLoop();
+            return;
+        }
+        int state = currentState(c);
+        boolean connected = (state != OFFLINE);
+        if (!connected) {
+            sampleSpeed(false);
+            stopSpeedLoop();
+        } else if (fromSpeedTick || lastSampleAtMs <= 0L) {
+            sampleSpeed(true);
+        }
+
+        for (BadgeView b : new java.util.ArrayList<BadgeView>(WATCHERS)) {
+            b.render(state, currentRxBps, currentTxBps);
+        }
+
+        if (connected && hasVisibleWatcher()) {
+            if (!speedRunning) {
+                speedRunning = true;
+                MAIN.postDelayed(SPEED_TICK, SAMPLE_INTERVAL_MS);
+            }
+        } else {
+            stopSpeedLoop();
+        }
+    }
+
+    private static void stopSpeedLoop() {
+        MAIN.removeCallbacks(SPEED_TICK);
+        speedRunning = false;
+    }
+
     private static void register(Context c) {
         if (c == null) return;
         appCtx = c.getApplicationContext();
@@ -186,6 +291,12 @@ final class NetworkStatus {
     private static void unregisterIfEmpty() {
         if (!WATCHERS.isEmpty() || appCtx == null) return;
         MAIN.removeCallbacks(NOTIFY_ALL);
+        stopSpeedLoop();
+        lastRxBytes = -1L;
+        lastTxBytes = -1L;
+        lastSampleAtMs = 0L;
+        currentRxBps = -1L;
+        currentTxBps = -1L;
         if (netCallback != null && Build.VERSION.SDK_INT >= 21) {
             try {
                 ConnectivityManager cm = (ConnectivityManager) appCtx.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -204,6 +315,19 @@ final class NetworkStatus {
         MAIN.post(NOTIFY_ALL);
     }
 
+    private static String formatSpeed(long bps, boolean compact) {
+        if (bps < 0L) return "";
+        if (bps < 1024L) {
+            return compact ? (bps + "B/s") : (bps + " B/s");
+        }
+        if (bps < 1024L * 1024L) {
+            long kb = bps / 1024L;
+            return compact ? (kb + "K/s") : (kb + " KB/s");
+        }
+        float mb = bps / (1024f * 1024f);
+        return String.format(Locale.US, compact ? "%.1fM/s" : "%.1f MB/s", mb);
+    }
+
     private static final class BadgeView extends LinearLayout {
         private final boolean compact;
         private final View dot;
@@ -211,6 +335,7 @@ final class NetworkStatus {
         private final GradientDrawable bg = new GradientDrawable();
         private final GradientDrawable dotBg = new GradientDrawable();
         private int lastState = -1;
+        private String lastText;
 
         BadgeView(Context c, boolean compact) {
             super(c);
@@ -221,7 +346,7 @@ final class NetworkStatus {
             setFocusableInTouchMode(false);
             setClickable(false);
 
-            int padH = dp(compact ? 7 : 10);
+            int padH = dp(compact ? 6 : 10);
             int padV = dp(compact ? 2 : 4);
             setPadding(padH, padV, padH, padV);
 
@@ -242,11 +367,13 @@ final class NetworkStatus {
             label.setSingleLine(true);
             int sp = compact ? 10 : 12;
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-            if (compact) TextFit.attach(label, 8, sp, 1);
+            if (compact) TextFit.attach(label, 7, sp, 1);
             addView(label, new LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-            render(currentState(c));
+            int st = currentState(c);
+            sampleSpeed(st != OFFLINE);
+            render(st, currentRxBps, currentTxBps);
         }
 
         @Override
@@ -254,7 +381,17 @@ final class NetworkStatus {
             super.onAttachedToWindow();
             WATCHERS.add(this);
             register(getContext());
-            render(currentState(getContext()));
+            refreshAll(false);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == View.VISIBLE) {
+                refreshAll(false);
+            } else if (!hasVisibleWatcher()) {
+                stopSpeedLoop();
+            }
         }
 
         @Override
@@ -264,30 +401,48 @@ final class NetworkStatus {
             super.onDetachedFromWindow();
         }
 
-        void render(int state) {
-            if (state == lastState) return;
-            lastState = state;
+        void render(int state, long rxBps, long txBps) {
             boolean connected = (state != OFFLINE);
-            int color = connected ? GREEN : RED;
-            int stroke = connected ? GREEN_STROKE : RED_STROKE;
-
-            dotBg.setColor(color);
-            dot.invalidate();
-            bg.setStroke(Math.max(1, dp(1)), stroke);
-            label.setTextColor(color);
+            if (state != lastState) {
+                lastState = state;
+                int color = connected ? GREEN : RED;
+                int stroke = connected ? GREEN_STROKE : RED_STROKE;
+                dotBg.setColor(color);
+                dot.invalidate();
+                bg.setStroke(Math.max(1, dp(1)), stroke);
+                label.setTextColor(color);
+            }
 
             Context c = getContext();
-            String text;
+            String base;
             if (state == LAN) {
-                text = c.getString(R.string.net_lan);
+                base = c.getString(R.string.net_lan);
             } else if (state == WIFI) {
-                text = c.getString(R.string.net_wifi);
+                base = c.getString(R.string.net_wifi);
             } else if (state == OTHER) {
-                text = c.getString(R.string.net_online);
+                base = c.getString(R.string.net_online);
             } else {
-                text = c.getString(R.string.net_offline);
+                base = c.getString(R.string.net_offline);
             }
-            label.setText(text);
+
+            String text = base;
+            if (connected) {
+                String rx = formatSpeed(rxBps, compact);
+                String tx = formatSpeed(txBps, compact);
+                if (!rx.isEmpty() && !tx.isEmpty()) {
+                    text = compact
+                            ? (base + " ↓" + rx + " ↑" + tx)
+                            : (base + "  ↓ " + rx + "  ↑ " + tx);
+                } else if (!rx.isEmpty()) {
+                    text = compact ? (base + " ↓" + rx) : (base + "  ↓ " + rx);
+                } else if (!tx.isEmpty()) {
+                    text = compact ? (base + " ↑" + tx) : (base + "  ↑ " + tx);
+                }
+            }
+            if (!text.equals(lastText)) {
+                lastText = text;
+                label.setText(text);
+            }
         }
 
         private int dp(int v) { return AppModel.dp(getContext(), v); }
